@@ -71,7 +71,7 @@ function AppContent() {
               fontWeight: '700',
               color: 'var(--text-primary)'
             }}>
-              Financial Calculators
+              Money2Bank Financial Calculators
             </h1>
           </div>
 
