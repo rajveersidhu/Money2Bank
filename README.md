@@ -3,7 +3,7 @@
 **Live Demo:** [https://money2bank.vercel.app](https://money2bank.vercel.app)
 
 Money2Bank is a modern suite of **financial calculators** that empower users to make informed financial decisions through intuitive design, dynamic calculations, and real-time visual insights.  
-It combines accuracy, speed, and simplicity — helping users understand their mortgage, investment, savings, and loan scenarios in one unified dashboard.
+It combines accuracy, speed, and simplicity - helping users understand their mortgage, investment, savings, and loan scenarios in one unified dashboard.
 
 ---
 
