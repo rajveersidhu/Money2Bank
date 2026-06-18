@@ -157,7 +157,7 @@ const MortgageCalculator = () => {
                     <SliderWithInput
                         label="Home Price"
                         value={homePrice}
-                        min={50000}
+                        min={150000}
                         max={6000000}
                         step={1000}
                         formatValue={formatCurrency}
