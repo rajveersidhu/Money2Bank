@@ -158,7 +158,7 @@ const MortgageCalculator = () => {
                         label="Home Price"
                         value={homePrice}
                         min={50000}
-                        max={20000000}
+                        max={6000000}
                         step={1000}
                         formatValue={formatCurrency}
                         onChange={(e) => setHomePrice(Number(e.target.value))}
