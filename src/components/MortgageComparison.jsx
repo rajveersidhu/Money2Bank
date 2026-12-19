@@ -4,7 +4,7 @@ import { lazy, Suspense } from 'react';
 import { ChartNoAxesCombined, Columns3 } from 'lucide-react';
 import { calculateMortgage } from '../utils/calculations.js';
 import { mortgageFrequencies } from '../utils/calculators.js';
-import { formatMoney, formatPayoffTime } from '../utils/formatters.js';
+import { formatMoney, formatPayoffDifference, formatPayoffTime } from '../utils/formatters.js';
 
 const Chart = lazy(() => import('./charts/ChartWrapper.jsx'));
 const patterns = ['solid', 'dashed', 'dotted'];
@@ -52,7 +52,7 @@ export default function MortgageComparison({ inputs, currentResult, dark }) {
       ? currentResult
       : calculateMortgage({ ...inputs, paymentFrequency: frequency }),
   }));
-  const monthlyInterest = scenarios[0].result.totalInterest;
+  const monthly = scenarios[0].result;
 
   return (
     <>
@@ -76,7 +76,7 @@ export default function MortgageComparison({ inputs, currentResult, dark }) {
             </thead>
             <tbody>
               {scenarios.map(({ frequency, label, pattern, result }) => {
-                const difference = Math.round((result.totalInterest - monthlyInterest) * 100) / 100;
+                const difference = Math.round((result.totalInterest - monthly.totalInterest) * 100) / 100;
                 const selected = frequency === inputs.paymentFrequency;
                 return (
                   <tr key={frequency} data-selected={selected}>
@@ -94,6 +94,9 @@ export default function MortgageComparison({ inputs, currentResult, dark }) {
                     </td>
                     <td>
                       {formatPayoffTime(result.periods, result.periodsPerYear)}
+                      {frequency !== 'monthly' && monthly.periods > 0 && (
+                        <small>{formatPayoffDifference(result, monthly)}</small>
+                      )}
                       <small>{result.periods} {result.periods === 1 ? 'payment' : 'payments'}</small>
                     </td>
                   </tr>

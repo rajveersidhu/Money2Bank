@@ -3,7 +3,7 @@ import test from 'node:test';
 import { amortize, calculateInvestment, calculateLoan, calculateMortgage, calculateSavings } from '../src/utils/calculations.js';
 import { calculators, normalizeInputs, parseScenario, scenarioUrl } from '../src/utils/calculators.js';
 import { scheduleCsv } from '../src/utils/exportUtils.js';
-import { compactMoney, formatMoney, formatPayoffTime, stripDollarPrefix } from '../src/utils/formatters.js';
+import { compactMoney, formatMoney, formatPayoffDifference, formatPayoffTime, stripDollarPrefix } from '../src/utils/formatters.js';
 
 function closeTo(actual, expected, difference = 0.005) {
   assert.ok(Math.abs(actual - expected) < difference, `Expected ${actual} to be within ${difference} of ${expected}`);
@@ -296,4 +296,20 @@ test('payoff time displays monthly and biweekly periods in elapsed time', () => 
   assert.equal(formatPayoffTime(18, 12), '1 year, 6 months');
   assert.equal(formatPayoffTime(28, 26), '1 year, 4 weeks');
   assert.equal(formatPayoffTime(0, 26), 'Paid off');
+});
+
+test('payoff differences compare elapsed time across payment frequencies', () => {
+  const monthly = { periods: 360, periodsPerYear: 12 };
+  assert.equal(formatPayoffDifference({ periods: 777, periodsPerYear: 26 }, monthly), '6 weeks sooner vs. monthly');
+  assert.equal(formatPayoffDifference({ periods: 626, periodsPerYear: 26 }, monthly), '5 years, 48 weeks sooner vs. monthly');
+  assert.equal(formatPayoffDifference({ periods: 780, periodsPerYear: 26 }, monthly), 'Same payoff time as monthly');
+  assert.equal(formatPayoffDifference({ periods: 781, periodsPerYear: 26 }, monthly), '2 weeks later vs. monthly');
+  assert.equal(
+    formatPayoffDifference({ periods: 2, periodsPerYear: 26 }, { periods: 1, periodsPerYear: 12 }),
+    'Less than 1 week sooner vs. monthly',
+  );
+  assert.equal(
+    formatPayoffDifference({ periods: 1, periodsPerYear: 26 }, { periods: 1, periodsPerYear: 12 }),
+    'About 2 weeks sooner vs. monthly',
+  );
 });

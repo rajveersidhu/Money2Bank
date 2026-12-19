@@ -35,3 +35,14 @@ export function formatPayoffTime(periods, periodsPerYear) {
   if (periods === 0) return 'Paid off';
   return periodsPerYear === 26 ? formatElapsed(periods * 2, 52, 'week') : formatDuration(periods);
 }
+
+export function formatPayoffDifference({ periods, periodsPerYear }, monthly) {
+  const difference = monthly.periods * periodsPerYear - periods * monthly.periodsPerYear;
+  if (difference === 0) return 'Same payoff time as monthly';
+
+  const weeks = Math.abs(difference) * 52 / (periodsPerYear * monthly.periodsPerYear);
+  const duration = weeks < 1
+    ? 'Less than 1 week'
+    : `${Number.isInteger(weeks) ? '' : 'About '}${formatElapsed(Math.round(weeks), 52, 'week')}`;
+  return `${duration} ${difference > 0 ? 'sooner' : 'later'} vs. monthly`;
+}
