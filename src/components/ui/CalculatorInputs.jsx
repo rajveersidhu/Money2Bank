@@ -22,7 +22,8 @@ function MoneyEntry({ field, value, max, onChange }) {
   function readAmount(text) {
     const trimmed = stripDollarPrefix(text);
     const amount = Number(trimmed.replaceAll(',', ''));
-    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{0,2})?$/.test(trimmed) || !Number.isFinite(amount)) {
+    // Comma groups can shift while the user edits a formatted amount.
+    if (!/^\d+(?:,\d+)*(?:\.\d{0,2})?$/.test(trimmed) || !Number.isFinite(amount)) {
       return { error: 'Enter a dollar amount with up to two decimal places.' };
     }
     if (amount < field.min) return { error: 'Enter a home price greater than zero.' };
