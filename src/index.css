@@ -227,6 +227,9 @@ h1 { font-size: clamp(29px, 3.05vw, 45px); line-height: 1.1; letter-spacing: -.0
 .glass-range .touch-pan-y:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
 .glass-range canvas { position: absolute; filter: grayscale(1); pointer-events: none; }
 .glass-range .size-px { width: 1px; height: 1px; pointer-events: none; }
+@media (any-pointer: coarse) {
+  .glass-range .touch-pan-y, .range { min-height: 44px; }
+}
 
 .range {
   --thumb-shape: scale(1);
@@ -383,25 +386,30 @@ h1 { font-size: clamp(29px, 3.05vw, 45px); line-height: 1.1; letter-spacing: -.0
 .assumptions { display: flex; gap: 8px; padding: 0 2px; color: var(--subtle); font-size: 11px; }
 .assumptions svg { color: var(--accent); margin-top: 1px; }
 .chart-canvas { position: relative; height: 224px; margin-top: 14px; overflow: hidden; }
-.chart-legend { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.chart-legend li { font-size: 12px; color: var(--subtle); }
-.chart-legend i { width: 21px; border-top: 2px solid var(--primary-mark); }
-.chart-legend i[data-pattern='dashed'] { border-top: 2px dashed var(--chart-dash); }
-.chart-legend i[data-pattern='dotted'] { border-top: 2px dotted var(--chart-dot); }
+.chart-legend { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.chart-legend li { min-height: 23px; font-size: 12px; color: var(--subtle); }
+.chart-legend [data-selected='true'] { font-weight: 750; color: var(--ink); }
+.series-key { display: inline-block; flex: none; width: 21px; border-top: 2px solid var(--primary-mark); }
+.series-key[data-pattern='dashed'] { border-top: 2px dashed var(--chart-dash); }
+.series-key[data-pattern='dotted'] { border-top: 2px dotted var(--chart-dot); }
 .chart-heading { display: flex; gap: 9px; align-items: center; }
 .mortgage-balance { margin-top: 20px; }
-.mortgage-balance .chart-canvas { height: clamp(210px, 28vw, 315px); margin-top: 19px; }
+.mortgage-balance .chart-canvas { height: clamp(230px, 28vw, 315px); margin-top: 8px; }
 .mortgage-balance-empty { color: var(--subtle); font-size: 13px; margin-top: 14px; }
 
 .comparison { margin-top: 20px; overflow: hidden; }
 .comparison-heading { display: flex; align-items: center; gap: 9px; padding: 18px 21px; }
-.comparison table { min-width: 0; table-layout: fixed; }
+.comparison table { min-width: 0; }
+.comparison thead th:nth-child(3) { width: 30%; }
+.comparison thead th:last-child { width: 23%; }
 .comparison th, .comparison td { vertical-align: top; white-space: normal; }
+.comparison tbody th { color: var(--ink); }
+.comparison tbody th .series-key { margin-inline-end: 8px; vertical-align: middle; }
 .comparison tbody td { font-weight: 680; }
 .comparison th, .comparison td { transition: background-color 220ms ease-out; }
 .comparison-amount { white-space: nowrap; }
-.comparison [data-selected='true'] { background: var(--accent-soft); }
-.comparison thead [data-selected='true'] { color: var(--accent); }
+.comparison [data-selected='true'] > * { background: var(--accent-soft); }
+.comparison [data-selected='true'] > th:first-child { box-shadow: inset 3px 0 var(--primary-mark); }
 .comparison td small, .comparison th small { display: block; margin-top: 3px; font-size: 11px; font-weight: 500; color: var(--subtle); }
 .comparison-note { padding: 12px 21px; border-top: 1px solid var(--line); font-size: 12px; color: var(--subtle); }
 
@@ -479,18 +487,20 @@ td:last-child { font-weight: 700; }
   .result-value { font-size: clamp(32px, 8vw, 46px); }
   .comparison, .mortgage-balance, .schedule { margin-top: 15px; }
   .comparison-heading, .comparison-note { padding: 14px 15px; }
-  .comparison table { table-layout: auto; font-size: 11px; }
-  .comparison th, .comparison td { padding: 9px 4px; }
-  .comparison th:first-child { padding-left: 7px; }
+  .comparison table { font-size: 12px; }
+  .comparison th, .comparison td { padding: 10px 4px; line-height: 1.35; }
+  .comparison th:first-child { padding-left: 9px; }
   .comparison th:last-child, .comparison td:last-child { padding-right: 8px; }
-  .comparison td small, .comparison th small { font-size: 10px; }
+  .comparison tbody th .series-key { display: block; margin: 0 0 4px; }
+  .comparison th:first-child { position: sticky; left: 0; background: var(--surface-solid); }
+  .comparison [data-selected='true'] > th:first-child { background: color-mix(in srgb, var(--surface-solid), var(--ink) 7%); }
   .schedule-heading { align-items: flex-start; flex-wrap: wrap; padding: 15px; }
   .schedule-actions { margin-left: auto; }
 }
 
 @media (max-width: 360px) {
   .comparison th, .comparison td { padding-inline: 2px; }
-  .comparison th:first-child { padding-left: 6px; }
+  .comparison th:first-child { padding-left: 8px; }
   .comparison th:last-child, .comparison td:last-child { padding-right: 5px; }
   .breadcrumbs > span, .breadcrumbs > svg { display: none; }
   .navigation a { flex-direction: column; padding-block: 4px; gap: 1px; }
@@ -516,6 +526,7 @@ td:last-child { font-weight: 700; }
   .result-metrics { border-color: var(--line); }
   .card, .result-banner { background: white; border: 1px solid var(--line); box-shadow: none; backdrop-filter: none; }
   .comparison, .mortgage-balance { break-inside: avoid; }
+  .comparison th:first-child { position: static; }
   .app-shell[data-theme='dark'] .chart-canvas { background: #242424; print-color-adjust: exact; }
   .table-scroll { overflow: visible; }
   table { min-width: 0; }

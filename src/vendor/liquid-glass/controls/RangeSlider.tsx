@@ -92,8 +92,16 @@ export function RangeSlider({
   const fraction = max > min ? saturate((current - min) / (max - min)) : 0
 
   const sim = useRef({ value: { x: fraction, v: 0 } as Spring, press: { x: 0, v: 0 } as Spring, stretch: 0, pressed: false })
-  // One pointer at a time (a second finger changes nothing). `before`: the value the press found, put back if the browser takes the touch for a scroll before it has moved the thumb.
-  const drag = useRef<{ id: number; startX: number; startFraction: number; before: number; moved: boolean } | null>(null)
+  // A touch on the track seeks on tap or horizontal drag, after the browser has had a chance to scroll.
+  const drag = useRef<{
+    id: number
+    startX: number
+    startY: number
+    startFraction: number
+    touch: boolean
+    seek: boolean
+    moved: boolean
+  } | null>(null)
   const scale = Math.min(1, Math.max(MIN_LENS, lensScale)) || 1
   const full = { ...sliderOptics, refraction, dispersion, rimIntensity, magnification }
   // At 1 nothing is scaled: the lens and its optics are the ones the slider has always had.
@@ -169,27 +177,26 @@ export function RangeSlider({
     sim.current.pressed = true
     const x = localX(e)
     const { lens, x: gx } = glassCenter()
-    let start = fraction
-    // Clicked the track rather than the glass: jump there, then drag relative to it.
-    if (Math.abs(x / unit - gx) > lens.hx + 8) {
-      start = x / areaW
-      setFraction(start)
-    }
-    drag.current = { id: e.pointerId, startX: x, startFraction: start, before: current, moved: false }
+    const touch = e.pointerType === 'touch'
+    const grabRadius = touch ? Math.max(22, lens.hx * unit) : (lens.hx + 8) * unit
+    const onThumb = Math.abs(x - gx * unit) <= grabRadius
+    const start = onThumb ? fraction : x / areaW
+    if (!onThumb && !touch) setFraction(start)
+    drag.current = { id: e.pointerId, startX: x, startY: e.clientY, startFraction: start, touch, seek: !onThumb, moved: false }
     e.preventDefault()
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (!d || e.pointerId !== d.id) return
     const dx = localX(e) - d.startX
-    if (Math.abs(dx) > 3) d.moved = true
+    if (d.touch && !d.moved && Math.abs(dx) < Math.max(5, Math.abs(e.clientY - d.startY))) return
+    d.moved = true
     setFraction(d.startFraction + dx / areaW)
   }
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (d && e.pointerId !== d.id) return
-    // A touch the page took for a scroll leaves the value as it found it.
-    if (d && e.type === 'pointercancel' && !d.moved) setCurrent(d.before)
+    if (d?.touch && d.seek && !d.moved && e.type === 'pointerup') setFraction(d.startFraction)
     drag.current = null
     sim.current.pressed = false
   }
@@ -229,7 +236,7 @@ export function RangeSlider({
             className="pointer-events-none absolute"
             style={{
               left: -MARGIN.x * unit,
-              top: areaH / 2 - MARGIN.top * unit,
+              top: `calc(50% - ${MARGIN.top * unit}px)`,
               width: areaW + MARGIN.x * 2 * unit,
               height: (MARGIN.top + MARGIN.bottom) * unit,
             }}

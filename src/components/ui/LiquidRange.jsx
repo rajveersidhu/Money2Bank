@@ -10,7 +10,8 @@ export default function LiquidRange({ dark, ...props }) {
         theme={dark ? 'dark' : 'light'}
         color={dark ? '#ededed' : '#292929'}
         dispersion={0}
-        restFrost={0.28}
+        restFrost={0.05}
+        rimIntensity={0.72}
         lensScale={0.85}
       />
     </div>
