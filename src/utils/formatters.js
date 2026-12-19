@@ -1,4 +1,5 @@
 const numeric = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const numericWithCents = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const rate = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 });
 const dollarOptions = { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' };
 const dollars = new Intl.NumberFormat('en-US', { ...dollarOptions, maximumFractionDigits: 0 });
@@ -12,6 +13,7 @@ const compact = new Intl.NumberFormat('en-US', {
 export const formatMoney = (amount, cents = false) => (cents ? dollarsWithCents : dollars).format(amount);
 export const compactMoney = compact.format;
 export const formatNumber = numeric.format;
+export const formatDollarInput = (amount) => (Number.isInteger(amount) ? numeric : numericWithCents).format(amount);
 export const formatRate = rate.format;
 
 export function stripDollarPrefix(text) {

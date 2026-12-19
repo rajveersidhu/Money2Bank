@@ -3,7 +3,7 @@ import test from 'node:test';
 import { amortize, calculateInvestment, calculateLoan, calculateMortgage, calculateSavings } from '../src/utils/calculations.js';
 import { calculators, normalizeInputs, parseScenario, scenarioUrl } from '../src/utils/calculators.js';
 import { scheduleCsv } from '../src/utils/exportUtils.js';
-import { compactMoney, formatMoney, formatPayoffDifference, formatPayoffTime, stripDollarPrefix } from '../src/utils/formatters.js';
+import { compactMoney, formatDollarInput, formatMoney, formatPayoffDifference, formatPayoffTime, stripDollarPrefix } from '../src/utils/formatters.js';
 
 function closeTo(actual, expected, difference = 0.005) {
   assert.ok(Math.abs(actual - expected) < difference, `Expected ${actual} to be within ${difference} of ${expected}`);
@@ -183,6 +183,10 @@ test('previous dollar scenario links still open without attaching a currency lab
 
 test('monetary values use a plain dollar sign and accept existing pasted formats', () => {
   assert.equal(formatMoney(1234.5, true), '$1,234.50');
+  assert.equal(formatDollarInput(1234.5), '1,234.50');
+  assert.equal(formatDollarInput(1234.05), '1,234.05');
+  assert.equal(formatDollarInput(1234), '1,234');
+  assert.equal(formatDollarInput(0), '0');
   assert.equal(compactMoney(1234000), '$1.2M');
   assert.equal(stripDollarPrefix(' $1,234.50 '), '1,234.50');
   assert.equal(stripDollarPrefix('CA$1,234.50'), '1,234.50');

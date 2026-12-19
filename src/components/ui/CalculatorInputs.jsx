@@ -4,7 +4,7 @@ import { fieldMax } from '../../utils/calculators.js';
 import { GlassButton, GlassFinish, GlassSurface } from './GlassSurface.jsx';
 import CalculatorSlider from './CalculatorSlider.jsx';
 import PaymentFrequency from './PaymentFrequency.jsx';
-import { formatMoney, formatNumber, formatRate, stripDollarPrefix } from '../../utils/formatters.js';
+import { formatDollarInput, formatMoney, formatNumber, formatRate, stripDollarPrefix } from '../../utils/formatters.js';
 
 const moneyAmountPattern = /^(\d+(?:,\d+)*)(\.\d{0,2})?$/;
 const moneyDraftPattern = /^(\d+(?:,\d+)*)(\.\d*)?$/;
@@ -63,7 +63,7 @@ function useFieldDraft(formattedValue, groupMoney) {
 
 function MoneyEntry({ field, value, max, onChange }) {
   const id = useId();
-  const { inputRef, draft, setDraft, displayedValue, readEdit } = useFieldDraft(formatNumber(value), true);
+  const { inputRef, draft, setDraft, displayedValue, readEdit } = useFieldDraft(formatDollarInput(value), true);
   const [showError, setShowError] = useState(false);
   const isDownPayment = field.key === 'downPayment';
   const percent = isDownPayment ? 100 * value / max : null;
@@ -158,7 +158,7 @@ function MoneyEntry({ field, value, max, onChange }) {
 function NumericField({ field, value, max, onChange, dark }) {
   const id = useId();
   const { label, min, step, unit, sliderMax } = field;
-  const displayValue = unit === '%' ? formatRate : formatNumber;
+  const displayValue = unit === '$' ? formatDollarInput : unit === '%' ? formatRate : formatNumber;
   const { inputRef, draft, setDraft, displayedValue, readEdit } = useFieldDraft(displayValue(value), unit === '$');
   const [showError, setShowError] = useState(false);
   const rangeLimit = (amount) => Math.min(max, Math.max(sliderMax, Math.ceil(amount)));
