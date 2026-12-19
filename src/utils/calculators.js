@@ -2,7 +2,7 @@ import { calculateInvestment, calculateLoan, calculateMortgage, calculateSavings
 
 const money = (key, label, min, max, step) => ({ key, label, min, max, step, unit: '$' });
 const years = (key, label, max) => ({ key, label, min: 1, max, step: 1, unit: 'yrs' });
-const rate = (key, label, min, max) => ({ key, label, min, max, step: 0.1, unit: '%' });
+const rate = (key, label, min, max, sliderMax, step = 0.1) => ({ key, label, min, max, step, sliderMax, unit: '%' });
 
 // Leave room for lifetime interest at the longest term and highest supported mortgage rate.
 const maxCurrencyAmount = 5_000_000_000_000;
@@ -21,7 +21,7 @@ export const calculators = {
       money('homePrice', 'Home price', 0.01, maxCurrencyAmount),
       money('downPayment', 'Down payment', 0, 'homePrice'),
       years('loanTerm', 'Amortization period', 50),
-      rate('interestRate', 'Interest rate', 0, 25),
+      rate('interestRate', 'Interest rate', 0, 25, 12, 0.125),
     ],
     choice: {
       key: 'compounding', label: 'Interest compounding',
@@ -44,7 +44,7 @@ export const calculators = {
     fields: [
       money('loanAmount', 'Loan amount', 1000, 100000, 500),
       years('loanTerm', 'Loan term', 30),
-      rate('interestRate', 'Interest rate', 0, 50),
+      rate('interestRate', 'Interest rate', 0, 50, 25),
     ],
     calculate: calculateLoan,
     assumptions: 'Fixed-rate monthly payments use one-twelfth of the annual interest rate each month. Totals include principal and interest and exclude fees.',
@@ -78,7 +78,7 @@ export const calculators = {
       money('targetAmount', 'Target amount', 1000, 200000, 1000),
       money('startingBalance', 'Starting balance', 0, 200000, 1000),
       money('monthlySavings', 'Monthly deposit', 0, 5000, 50),
-      rate('interestRate', 'Annual interest rate', 0, 25),
+      rate('interestRate', 'Annual interest rate', 0, 25, 8),
     ],
     choice: {
       key: 'rateBasis', label: 'Rate type',

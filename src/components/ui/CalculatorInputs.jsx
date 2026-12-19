@@ -87,8 +87,12 @@ function MoneyEntry({ field, value, max, onChange }) {
 function NumericField({ field, value, max, onChange }) {
   const id = useId();
   const [draft, setDraft] = useState(null);
-  const { label, min, step, unit } = field;
-  const progress = max > min ? 100 * (value - min) / (max - min) : 0;
+  const { label, min, step, unit, sliderMax } = field;
+  const rangeLimit = (amount) => Math.min(max, Math.max(sliderMax, Math.ceil(amount)));
+  // Keep an expanded range steady while the slider is being adjusted.
+  const [expandedMax, setExpandedMax] = useState(() => sliderMax === undefined ? null : rangeLimit(value));
+  const upper = expandedMax === null ? max : Math.max(expandedMax, rangeLimit(value));
+  const progress = upper > min ? 100 * (value - min) / (upper - min) : 0;
   const displayValue = unit === '%' ? formatRate : formatNumber;
   const boundLabel = (amount) => unit === '$' ? formatMoney(amount, !Number.isInteger(amount)) : `${displayValue(amount)}${unit === '%' ? '%' : ''}`;
 
@@ -97,6 +101,7 @@ function NumericField({ field, value, max, onChange }) {
     const cleaned = (unit === '$' ? stripDollarPrefix(text) : text.trim()).replaceAll(',', '');
     const number = Number(cleaned);
     if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(cleaned) || !Number.isFinite(number)) return;
+    if (finalize && sliderMax !== undefined) setExpandedMax(rangeLimit(number));
     if (finalize || (number >= min && number <= max)) onChange(number);
   }
 
@@ -124,15 +129,15 @@ function NumericField({ field, value, max, onChange }) {
         aria-valuetext={boundLabel(value)}
         type="range"
         min={min}
-        max={max}
+        max={upper}
         step={step}
         value={value}
-        disabled={max <= min}
+        disabled={upper <= min}
         style={{ '--progress': `${progress}%` }}
         onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
       />
       <div className="range-bounds" aria-hidden="true">
-        <span>{boundLabel(min)}</span><span>{boundLabel(max)}</span>
+        <span>{boundLabel(min)}</span><span>{boundLabel(upper)}</span>
       </div>
     </div>
   );
