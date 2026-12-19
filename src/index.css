@@ -18,7 +18,7 @@ svg { flex: none; vertical-align: middle; }
   --surface: #ffffffa8;
   --surface-solid: #f8f8f8;
   --surface-soft: #ffffff52;
-  --canvas: #e5e5e5;
+  --canvas: #e8e8e8;
   --line: #00000019;
   --line-strong: #00000032;
   --rim: #ffffffdb;
@@ -31,18 +31,12 @@ svg { flex: none; vertical-align: middle; }
   --secondary-mark: #a6a6a6;
   --chart-dash: #606060;
   --chart-dot: #383838;
-  --glass: linear-gradient(148deg, #ffffff5a 0%, #ffffff18 42%, #ffffff25 100%);
-  --hero-glass: linear-gradient(136deg, #ffffff8a 0%, #ffffff45 61%, #ffffff38 100%);
-  --glass-shadow: inset 0 1px 0 #ffffffbf, inset 0 -1px 0 #00000016, 0 8px 23px #0000000d, 0 2px 4px #00000008;
+  --glass: #ffffff38;
+  --hero-glass: #ffffff75;
+  --glass-shadow: inset 0 1px 0 #ffffffd9, inset 0 -1px 0 #00000012, 0 1px 3px #00000012, 0 10px 24px -13px #00000030;
   --control-shadow: inset 0 1px 0 #ffffffb8, 0 2px 5px #0000000a;
-  --reflection: #ffffff6b;
   color: var(--ink);
-  background:
-    radial-gradient(ellipse at 17% -8%, #fff 0, #ffffff00 51%),
-    radial-gradient(ellipse at 96% 12%, #b8b8b8 0, #b8b8b800 51%),
-    radial-gradient(ellipse at 14% 95%, #c6c6c6 0, #c6c6c600 47%),
-    linear-gradient(125deg, #ececec, var(--canvas) 64%, #f4f4f4);
-  background-color: var(--canvas);
+  background: var(--canvas);
   min-height: 100vh;
   display: grid;
   grid-template-columns: 244px minmax(0, 1fr);
@@ -53,7 +47,7 @@ svg { flex: none; vertical-align: middle; }
   --surface: #292929c2;
   --surface-solid: #272727;
   --surface-soft: #ffffff0d;
-  --canvas: #151515;
+  --canvas: #181818;
   --line: #ffffff23;
   --line-strong: #ffffff41;
   --rim: #ffffff34;
@@ -66,17 +60,10 @@ svg { flex: none; vertical-align: middle; }
   --secondary-mark: #757575;
   --chart-dash: #b8b8b8;
   --chart-dot: #d6d6d6;
-  --glass: linear-gradient(148deg, #ffffff12 0%, #ffffff04 42%, #00000014 100%);
-  --hero-glass: linear-gradient(138deg, #ffffff25 0%, #ffffff0e 61%, #00000016 100%);
-  --glass-shadow: inset 0 1px 0 #ffffff29, inset 0 -1px 0 #00000040, 0 8px 23px #00000032, 0 2px 5px #00000023;
+  --glass: #ffffff08;
+  --hero-glass: #ffffff16;
+  --glass-shadow: inset 0 1px 0 #ffffff30, inset 0 -1px 0 #00000040, 0 1px 3px #00000034, 0 10px 24px -13px #00000075;
   --control-shadow: inset 0 1px 0 #ffffff18, 0 2px 5px #00000026;
-  --reflection: #ffffff22;
-  background:
-    radial-gradient(ellipse at 14% -8%, #505050 0, #50505000 50%),
-    radial-gradient(ellipse at 94% 12%, #373737 0, #37373700 48%),
-    radial-gradient(ellipse at 19% 95%, #303030 0, #30303000 48%),
-    linear-gradient(125deg, #222, var(--canvas) 64%, #1b1b1b);
-  background-color: var(--canvas);
 }
 
 .sidebar, .topbar, .card, .result-banner, .share-dialog, .footer {
@@ -279,15 +266,6 @@ h1 { font-size: clamp(29px, 3.05vw, 45px); line-height: 1.1; letter-spacing: -.0
   color: var(--ink);
   background: var(--hero-glass);
 }
-.result-banner::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: repeating-radial-gradient(ellipse 242px 136px at 105% 1%, transparent 0 15px, var(--reflection) 16px 17px, transparent 18px 28px);
-  mask-image: linear-gradient(90deg, transparent 34%, #000);
-  pointer-events: none;
-}
 .result-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .result-label { font-weight: 650; font-size: 13px; color: var(--subtle); }
 .result-icon { box-sizing: content-box; padding: 6px; border-radius: 11px; background: var(--surface-soft); color: var(--ink); border: 1px solid var(--rim); }
@@ -454,7 +432,7 @@ td:last-child { font-weight: 700; }
   .main-content { padding: 0; }
   .calculator-grid { grid-template-columns: 1fr 1fr; grid-template-areas: "inputs summary" "inputs details"; }
   .result-banner { background: white; color: var(--ink); border: 1px solid var(--line); }
-  .result-banner::before, .result-icon { display: none; }
+  .result-icon { display: none; }
   .result-label, .result-detail, .result-metrics dt { color: var(--subtle); }
   .result-metrics { border-color: var(--line); }
   .card, .result-banner { background: white; border: 1px solid var(--line); box-shadow: none; backdrop-filter: none; }

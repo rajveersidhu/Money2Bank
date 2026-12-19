@@ -9,8 +9,11 @@ const optics = {
   mirror: 0,
   shadow: 0,
   clearBlur: 0,
-  clearBlurEdge: 0.65,
+  clearBlurEdge: 0.3,
   refraction: 0.75,
+  rim: 1.15,
+  rimWidth: 0.78,
+  caustic: 0.45,
 };
 
 export function GlassThemeProvider({ dark, children }) {
