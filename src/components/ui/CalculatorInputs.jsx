@@ -10,20 +10,39 @@ const moneyAmountPattern = /^(\d+(?:,\d+)*)(\.\d{0,2})?$/;
 const moneyDraftPattern = /^(\d+(?:,\d+)*)(\.\d*)?$/;
 const unfinishedGrouping = /^([\d,]+)(\.\d*)?$/;
 
-function formatMoneyEdit(input, inputType, previousText) {
+function paddingToRemove(input, inputType, previousText) {
   const text = input.value;
+  const padding = previousText.length - 1;
+  if (inputType?.startsWith('insert') && text.length === previousText.length + 1) {
+    // A second cent digit can be typed on either side of the automatic zero.
+    if (input.selectionStart === padding + 1 && text.slice(0, padding) === previousText.slice(0, padding) &&
+        /^\d0$/.test(text.slice(padding))) return text.length - 1;
+    if (input.selectionStart === text.length && text.startsWith(previousText) && /\d$/.test(text)) return padding;
+  }
+  if (inputType?.startsWith('delete') && text === previousText.slice(0, -2) + '0' &&
+      input.selectionStart === text.length - 1) return text.length - 1;
+  return -1;
+}
+
+function formatMoneyEdit(input, inputType, previousText, wasPadded) {
+  const removed = wasPadded ? paddingToRemove(input, inputType, previousText) : -1;
+  const text = removed < 0 ? input.value : input.value.slice(0, removed) + input.value.slice(removed + 1);
   const amountText = stripDollarPrefix(text);
   const pattern = inputType?.startsWith('delete') ? unfinishedGrouping : moneyDraftPattern;
   const parts = amountText.match(pattern);
   if (!parts) return { text };
 
   const [, whole, fraction = ''] = parts;
-  const grouped = whole.replaceAll(',', '').replace(/\B(?=(\d{3})+(?!\d))/g, ',') + fraction;
-  if (grouped === text) return { text };
+  const paddedFraction = /^\.[1-9]$/.test(fraction);
+  const padded = paddedFraction || (wasPadded && removed < 0 && fraction === previousText.slice(-3));
+  const decimals = fraction === '.00' ? '' : paddedFraction ? fraction + '0' : fraction;
+  const grouped = whole.replaceAll(',', '').replace(/\B(?=(\d{3})+(?!\d))/g, ',') + decimals;
+  if (grouped === input.value) return { text: grouped, padded };
 
   const offset = text.trimEnd().length - amountText.length;
   function moveCaret(position) {
-    const localPosition = Math.max(position - offset, 0);
+    const adjusted = removed >= 0 && position > removed ? position - 1 : position;
+    const localPosition = Math.max(adjusted - offset, 0);
     let remaining = amountText.slice(0, localPosition).replaceAll(',', '').length;
     let index = 0;
     while (remaining > 0 && index < grouped.length) {
@@ -38,6 +57,7 @@ function formatMoneyEdit(input, inputType, previousText) {
 
   return {
     text: grouped,
+    padded,
     selection: [moveCaret(input.selectionStart), moveCaret(input.selectionEnd), input.selectionDirection],
   };
 }
@@ -55,7 +75,7 @@ function useFieldDraft(formattedValue, groupMoney) {
   function readEdit(event) {
     const input = event.currentTarget;
     if (!groupMoney || event.nativeEvent.isComposing) return { text: input.value };
-    return formatMoneyEdit(input, event.nativeEvent.inputType, displayedValue);
+    return formatMoneyEdit(input, event.nativeEvent.inputType, displayedValue, draft?.padded);
   }
 
   return { inputRef, draft, setDraft, displayedValue, readEdit };
