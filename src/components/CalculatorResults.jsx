@@ -88,13 +88,14 @@ function BalanceChart({ type, result, inputs, dark }) {
 
 export default function CalculatorResults({ type, inputs, result, dark, assumptions, children }) {
   const isDebt = type === 'mortgage' || type === 'loan';
-  const biweekly = inputs.paymentFrequency === 'biweekly';
+  const biweekly = result.periodsPerYear === 26;
   let banner;
 
   if (isDebt) {
     const payoff = biweekly ? `${result.periods} payments` : formatDuration(result.periods);
+    const interval = inputs.paymentFrequency === 'biweekly' ? 'accelerated biweekly' : biweekly ? 'biweekly' : 'monthly';
     banner = {
-      label: `Estimated ${biweekly ? 'biweekly' : 'monthly'} payment`,
+      label: `Estimated ${interval} payment`,
       value: formatMoney(result.payment, true),
       detail: inputs.extraPayment
         ? `Principal and interest · ${formatMoney(inputs.extraPayment, true)} extra per payment`

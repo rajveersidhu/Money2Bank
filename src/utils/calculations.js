@@ -14,17 +14,18 @@ function fixedPayment(principal, rate, periods) {
 }
 
 export function amortize({
-  principal, annualRate, years, frequency = 'monthly', compounding = 'monthly',
+  principal, annualRate, years, months = years * monthsPerYear,
+  frequency = 'monthly', compounding = 'monthly',
   extra = 0, lumpSum = 0, lumpYear = 1,
 }) {
-  const biweekly = frequency === 'biweekly';
-  const periodsPerYear = biweekly ? 26 : monthsPerYear;
+  const periodsPerYear = frequency === 'monthly' ? monthsPerYear : 26;
   const compoundsPerYear = compounding === 'semiannual' ? 2 : monthsPerYear;
   const monthlyRate = periodicRate(annualRate, compoundsPerYear, monthsPerYear);
-  const monthly = fixedPayment(principal, monthlyRate, years * monthsPerYear);
-  const payment = principal > 0 ? Math.max(0.01, biweekly ? monthly / 2 : monthly) : 0;
+  const monthly = fixedPayment(principal, monthlyRate, months);
+  const regularPayment = frequency === 'biweekly' ? monthly / 2 : monthly * monthsPerYear / periodsPerYear;
+  const payment = principal > 0 ? Math.max(0.01, regularPayment) : 0;
   const periodRate = periodicRate(annualRate, compoundsPerYear, periodsPerYear);
-  const maxPeriods = years * periodsPerYear;
+  const maxPeriods = Math.round(months * periodsPerYear / monthsPerYear);
   const schedule = [];
   let balance = principal;
   let periods = 0;
@@ -51,6 +52,7 @@ export function amortize({
       schedule.push({
         year: Math.ceil(periods / periodsPerYear),
         period: periods,
+        periodCount: periods - (schedule.at(-1)?.period ?? 0),
         payment: toDollars(yearPrincipal + yearInterest),
         principal: toDollars(yearPrincipal),
         interest: toDollars(yearInterest),
@@ -90,7 +92,8 @@ export function calculateMortgage(inputs) {
 
 export function calculateLoan(inputs) {
   return amortize({
-    principal: inputs.loanAmount, annualRate: inputs.interestRate, years: inputs.loanTerm,
+    principal: inputs.loanAmount, annualRate: inputs.interestRate,
+    months: inputs.loanMonths ?? inputs.loanTerm * monthsPerYear,
   });
 }
 
@@ -116,6 +119,7 @@ function projectGrowth({ initial, monthly, rate, maxMonths, goal, atStart = fals
       schedule.push({
         year: Math.ceil(month / monthsPerYear),
         month,
+        periodCount: month - (schedule.at(-1)?.month ?? 0),
         contribution: toDollars(yearContribution),
         interest: toDollars(balanceCents - lastBalanceCents - yearContribution),
         contributed: toDollars(contributedCents),

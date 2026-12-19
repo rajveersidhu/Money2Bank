@@ -95,6 +95,7 @@ function NumericField({ field, value, max, onChange }) {
   const progress = upper > min ? 100 * (value - min) / (upper - min) : 0;
   const displayValue = unit === '%' ? formatRate : formatNumber;
   const boundLabel = (amount) => unit === '$' ? formatMoney(amount, !Number.isInteger(amount)) : `${displayValue(amount)}${unit === '%' ? '%' : ''}`;
+  const sliderValueLabel = unit === 'mo' ? `${value} ${value === 1 ? 'month' : 'months'}` : boundLabel(value);
 
   function applyDraft(text, finalize = false) {
     setDraft(finalize ? null : text);
@@ -126,7 +127,7 @@ function NumericField({ field, value, max, onChange }) {
       <input
         className="range"
         aria-label={`Adjust ${label.toLowerCase()}`}
-        aria-valuetext={boundLabel(value)}
+        aria-valuetext={sliderValueLabel}
         type="range"
         min={min}
         max={upper}
@@ -182,6 +183,7 @@ export default function CalculatorInputs({ config, inputs, update, reset }) {
             <div className="segmented">
               {[
                 ['monthly', 'Monthly'],
+                ['standardBiweekly', 'Biweekly'],
                 ['biweekly', 'Accelerated biweekly'],
               ].map(([value, label]) => (
                 <label key={value}>

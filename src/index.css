@@ -157,10 +157,10 @@ h1 { font-size: clamp(29px, 3.05vw, 45px); line-height: 1.1; letter-spacing: -.0
 .rate-choice select { min-height: 37px; max-width: 100%; padding-inline: 7px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface-soft); color: var(--ink); font: inherit; }
 .frequency { border: 0; padding: 0; margin: 17px 0 0; }
 .frequency legend { padding: 0; margin-bottom: 7px; }
-.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--surface-soft); border-radius: 9px; border: 1px solid var(--line); }
+.segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--surface-soft); border-radius: 9px; border: 1px solid var(--line); }
 .segmented label { cursor: pointer; position: relative; }
 .segmented input { position: absolute; opacity: 0; }
-.segmented span { display: block; border: 1px solid transparent; text-align: center; padding: 5px 4px; border-radius: 6px; font-size: 12px; font-weight: 650; color: var(--muted); }
+.segmented span { display: grid; place-items: center; min-height: 100%; border: 1px solid transparent; text-align: center; padding: 5px 4px; border-radius: 6px; font-size: 12px; font-weight: 650; color: var(--muted); }
 .segmented input:checked + span { background: var(--surface); border-color: var(--line); color: var(--accent); box-shadow: 0 1px 2px #1420190c; }
 .segmented input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .advanced { margin-top: 17px; border-top: 1px solid var(--line); }
@@ -234,6 +234,7 @@ th { font-weight: 660; }
 th:first-child { text-align: left; padding-left: 22px; }
 th:last-child, td:last-child { padding-right: 22px; }
 td:last-child { font-weight: 700; }
+.partial-year { display: block; font-size: 11px; font-weight: 500; color: var(--subtle); }
 .print-only-row { display: none; }
 .schedule-expand { width: 100%; border-radius: 0; border-top: 1px solid var(--line); min-height: 43px; }
 .empty-schedule { padding: 16px 22px; color: var(--subtle); border-top: 1px solid var(--line); }

@@ -1,7 +1,7 @@
 export function scheduleCsv(columns, rows) {
   return [
     columns.map(({ label }) => label).join(','),
-    ...rows.map((row) => columns.map(({ key }) => key === 'year' ? row[key] : row[key].toFixed(2)).join(',')),
+    ...rows.map((row) => columns.map(({ key }) => (key === 'year' || key === 'periodCount') ? row[key] : row[key].toFixed(2)).join(',')),
   ].join('\r\n');
 }
 

@@ -113,6 +113,7 @@ test('savings includes the final partial year and credits beginning-of-month dep
   closeTo(result.balance, 500 * 1.01 * (1.01 ** 5 - 1) / 0.01);
   assert.equal(result.schedule.at(-1).month, 5);
   assert.equal(result.schedule.at(-1).contribution, 2500);
+  assert.equal(result.schedule.at(-1).periodCount, 5);
   checkGrowthTotals(result, 0);
 });
 
@@ -144,10 +145,10 @@ test('shared scenarios round-trip, legacy links open, and invalid input is bound
 
 test('CSV schedule has numeric currency cells and fixed decimal precision', () => {
   const csv = scheduleCsv(
-    [{ key: 'year', label: 'Year' }, { key: 'payment', label: 'Payment' }],
-    [{ year: 1, payment: 1234.5 }],
+    [{ key: 'year', label: 'Year' }, { key: 'payment', label: 'Payment' }, { key: 'periodCount', label: 'Payments in year' }],
+    [{ year: 1, payment: 1234.5, periodCount: 6 }],
   );
-  assert.equal(csv, 'Year,Payment\r\n1,1234.50');
+  assert.equal(csv, 'Year,Payment,Payments in year\r\n1,1234.50,6');
 });
 
 test('home prices above $6 million persist through calculation and share links', () => {
@@ -257,4 +258,36 @@ test('tiny balances still have a payable amount and retire cleanly', () => {
   assert.equal(result.payment, 0.01);
   assert.equal(result.periods, 1);
   checkLoanTotals(result);
+});
+
+test('standard biweekly divides twelve monthly payments into 26 smaller payments', () => {
+  const inputs = { ...calculators.mortgage.defaults, homePrice: 100000, downPayment: 0, interestRate: 5, loanTerm: 25 };
+  const monthly = calculateMortgage(inputs);
+  const standard = calculateMortgage({ ...inputs, paymentFrequency: 'standardBiweekly' });
+  const accelerated = calculateMortgage({ ...inputs, paymentFrequency: 'biweekly' });
+  assert.equal(standard.periodsPerYear, 26);
+  closeTo(standard.payment * 26, monthly.payment * 12);
+  assert.ok(standard.payment < accelerated.payment);
+  assert.ok(standard.totalInterest > accelerated.totalInterest);
+  assert.equal(standard.schedule[0].periodCount, 26);
+  checkLoanTotals(standard);
+});
+
+test('an 18-month loan closes after a six-payment final year', () => {
+  const result = calculateLoan({ loanAmount: 18000, loanMonths: 18, interestRate: 6 });
+  const monthlyRate = 0.06 / 12;
+  closeTo(result.payment, 18000 * monthlyRate / (1 - (1 + monthlyRate) ** -18));
+  assert.equal(result.periods, 18);
+  assert.deepEqual(result.schedule.map(({ periodCount }) => periodCount), [12, 6]);
+  checkLoanTotals(result);
+});
+
+test('saved loan terms in years migrate to months and updated scenarios round-trip', () => {
+  const legacy = normalizeInputs('loan', { loanAmount: 10000, loanTerm: 3, interestRate: 4 });
+  const updated = normalizeInputs('loan', { ...legacy, loanMonths: 18, loanTerm: 3 });
+  const base = new URL('https://example.test/');
+  assert.equal(legacy.loanMonths, 36);
+  assert.equal(updated.loanMonths, 18);
+  assert.deepEqual(parseScenario(new URL(scenarioUrl(base, 'loan', updated))), { type: 'loan', data: updated });
+  assert.equal(normalizeInputs('mortgage', { paymentFrequency: 'standardBiweekly' }).paymentFrequency, 'standardBiweekly');
 });

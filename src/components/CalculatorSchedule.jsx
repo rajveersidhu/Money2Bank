@@ -11,9 +11,10 @@ const debtColumns = [
   { key: 'balance', label: 'Remaining balance' },
 ];
 
-export default function CalculatorSchedule({ type, rows }) {
+export default function CalculatorSchedule({ type, rows, periodsPerYear = 12 }) {
   const [expanded, setExpanded] = useState(false);
   const isDebt = type === 'mortgage' || type === 'loan';
+  const periodUnit = isDebt ? 'payment' : 'month';
   const columns = isDebt ? debtColumns : [
     { key: 'year', label: 'Year' },
     { key: 'contribution', label: 'Contributions' },
@@ -21,6 +22,8 @@ export default function CalculatorSchedule({ type, rows }) {
     { key: 'contributed', label: 'Total contributed' },
     { key: 'balance', label: 'Ending balance' },
   ];
+
+  const exportColumns = [...columns, { key: 'periodCount', label: isDebt ? 'Payments in year' : 'Months in year' }];
 
   return (
     <section className="card schedule" aria-labelledby="schedule-title">
@@ -34,7 +37,7 @@ export default function CalculatorSchedule({ type, rows }) {
         </div>
         <div className="schedule-actions">
           <button className="outlined-button print-button" type="button" aria-label="Print calculation" onClick={() => window.print()}><Printer size={16} /></button>
-          <button className="outlined-button" type="button" disabled={!rows.length} onClick={() => downloadSchedule(type, columns, rows)}><Download size={15} /> Export CSV</button>
+          <button className="outlined-button" type="button" disabled={!rows.length} onClick={() => downloadSchedule(type, exportColumns, rows)}><Download size={15} /> Export CSV</button>
         </div>
       </div>
       {rows.length ? (
@@ -44,7 +47,12 @@ export default function CalculatorSchedule({ type, rows }) {
             <tbody>
               {rows.map((row, index) => (
                 <tr key={row.year} className={!expanded && index >= 5 ? 'print-only-row' : undefined}>
-                  <th scope="row">Year {row.year}</th>
+                  <th scope="row">
+                    Year {row.year}
+                    {row.periodCount < periodsPerYear && (
+                      <small className="partial-year">{row.periodCount} {periodUnit}{row.periodCount === 1 ? '' : 's'}</small>
+                    )}
+                  </th>
                   {columns.slice(1).map(({ key }) => <td key={key}>{formatMoney(row[key], true)}</td>)}
                 </tr>
               ))}

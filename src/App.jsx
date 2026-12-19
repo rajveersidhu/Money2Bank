@@ -145,7 +145,7 @@ function App() {
           <CalculatorResults type={type} inputs={inputs} result={result} dark={dark} assumptions={config.assumptions}>
             <CalculatorInputs key={`${type}-${resetCount}-${scenario?.type ?? ''}`} config={config} inputs={inputs} update={update} reset={reset} />
           </CalculatorResults>
-          <CalculatorSchedule key={type} type={type} rows={result.schedule} />
+          <CalculatorSchedule key={type} type={type} rows={result.schedule} periodsPerYear={result.periodsPerYear} />
           <footer className="footer">
             <span>Money2Bank</span>
             <a href={type === 'mortgage' || type === 'loan'

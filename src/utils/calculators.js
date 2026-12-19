@@ -33,17 +33,17 @@ export const calculators = {
       { ...years('oneTimePaymentYear', 'Apply at end of year', 'loanTerm'), unit: '' },
     ],
     calculate: calculateMortgage,
-    assumptions: 'The rate stays fixed over the full amortization period. The payment covers principal and interest. Taxes, insurance, HOA dues, and fees are excluded. Accelerated biweekly is half the monthly payment, paid 26 times a year.',
+    assumptions: 'The rate stays fixed over the full amortization period. The payment covers principal and interest. Taxes, insurance, HOA dues, and fees are excluded. Both biweekly options use 26 payments per year. Standard biweekly spreads 12 monthly payments across the year. Accelerated biweekly pays half the monthly amount each time.',
   },
   loan: {
     label: 'Loan',
     description: 'Estimate your monthly payment and track the remaining balance over the life of your loan.',
     inputTitle: 'Loan details',
-    inputDescription: 'Adjust the amount, term, and annual interest rate.',
-    defaults: { loanAmount: 25000, loanTerm: 5, interestRate: 5.5 },
+    inputDescription: 'Enter the amount, term in months, and annual interest rate.',
+    defaults: { loanAmount: 25000, loanMonths: 60, interestRate: 5.5 },
     fields: [
       money('loanAmount', 'Loan amount', 1000, 100000, 500),
-      years('loanTerm', 'Loan term', 30),
+      { key: 'loanMonths', label: 'Loan term', min: 1, max: 360, step: 1, unit: 'mo' },
       rate('interestRate', 'Interest rate', 0, 50, 25),
     ],
     calculate: calculateLoan,
@@ -101,7 +101,9 @@ export function normalizeInputs(type, raw) {
   const { defaults, fields, extraFields = [], choice } = calculators[type];
   const inputs = { ...defaults };
   for (const field of [...fields, ...extraFields]) {
-    const value = raw?.[field.key];
+    const legacyMonths = field.key === 'loanMonths' && Number.isFinite(raw?.loanTerm)
+      ? Math.min(30, Math.max(1, Math.round(raw.loanTerm))) * 12 : undefined;
+    const value = raw?.[field.key] ?? legacyMonths;
     const max = fieldMax(field, inputs);
     if (typeof value === 'number' && Number.isFinite(value)) {
       const precision = field.unit === '%' ? 4 : field.unit === '$' ? 2 : 0;
@@ -111,7 +113,9 @@ export function normalizeInputs(type, raw) {
       inputs[field.key] = Math.min(max, inputs[field.key]);
     }
   }
-  if (type === 'mortgage' && raw?.paymentFrequency === 'biweekly') inputs.paymentFrequency = 'biweekly';
+  if (type === 'mortgage' && ['biweekly', 'standardBiweekly'].includes(raw?.paymentFrequency)) {
+    inputs.paymentFrequency = raw.paymentFrequency;
+  }
   if (choice?.options.some(([value]) => value === raw?.[choice.key])) inputs[choice.key] = raw[choice.key];
   return inputs;
 }
