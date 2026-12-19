@@ -1,74 +1,61 @@
-import React from 'react';
 import {
-    Chart as ChartJS,
-    CategoryScale,
-    LinearScale,
-    PointElement,
-    LineElement,
-    BarElement,
-    ArcElement,
-    Title,
-    Tooltip,
-    Legend,
-    Filler
+  Chart as ChartJS, LinearScale, PointElement, LineElement, Tooltip, Filler,
 } from 'chart.js';
-import { Line, Doughnut, Bar } from 'react-chartjs-2';
+import { Line } from 'react-chartjs-2';
+import { compactCurrency, formatCurrency } from '../../utils/formatters.js';
 
-ChartJS.register(
-    CategoryScale,
-    LinearScale,
-    PointElement,
-    LineElement,
-    BarElement,
-    ArcElement,
-    Title,
-    Tooltip,
-    Legend,
-    Filler
-);
+ChartJS.register(LinearScale, PointElement, LineElement, Tooltip, Filler);
 
-const chartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    animation: false,
-    plugins: {
-        legend: {
-            position: 'bottom',
-            labels: {
-                color: '#64748b',
-                font: { size: 11 },
-                padding: 10
-            }
-        },
-        tooltip: {
-            backgroundColor: '#ffffff',
-            titleColor: '#0f172a',
-            bodyColor: '#64748b',
-            borderColor: '#e2e8f0',
-            borderWidth: 1,
-            padding: 10
-        }
-    },
-    scales: {
-        x: {
-            grid: { color: '#f1f5f9' },
-            ticks: { color: '#94a3b8', font: { size: 10 } }
-        },
-        y: {
-            grid: { color: '#f1f5f9' },
-            ticks: { color: '#94a3b8', font: { size: 10 } }
-        }
-    }
-};
+export default function ChartWrapper({ series, dark, label }) {
+  const colors = {
+    line: dark ? '#8bd6a9' : '#257a55',
+    secondary: dark ? '#aebfb3' : '#677b70',
+    fill: dark ? '#8bd6a926' : '#38815b19',
+    grid: dark ? '#ffffff19' : '#e7eee8',
+  };
+  const datasets = series.map(({ name, points }, index) => ({
+    label: name,
+    data: points,
+    borderColor: index === 0 ? colors.line : colors.secondary,
+    backgroundColor: colors.fill,
+    borderWidth: index === 0 ? 2.5 : 1.5,
+    borderDash: index === 0 ? [] : [4, 4],
+    tension: 0.22,
+    pointRadius: 0,
+    pointHoverRadius: 4,
+    fill: index === 0,
+  }));
+  const scale = {
+    grid: { color: colors.grid, drawTicks: false },
+    border: { display: false },
+    ticks: { color: colors.secondary, maxTicksLimit: 6, padding: 7 },
+  };
 
-export const ChartWrapper = ({ type, data, options = {}, height = '300px' }) => {
-    const mergedOptions = { ...chartOptions, ...options };
-
-    const ChartComponent = type === 'line' ? Line : type === 'doughnut' ? Doughnut : Bar;
-
-    return (
-        <div style={{ height, width: '100%', position: 'relative', overflow: 'hidden' }}>
-            <ChartComponent data={data} options={mergedOptions} />
-        </div>
-    );
-};
+  return (
+    <div className="chart-canvas">
+      <Line
+        aria-label={label}
+        role="img"
+        data={{ datasets }}
+        options={{
+          responsive: true,
+          animation: false,
+          maintainAspectRatio: false,
+          interaction: { mode: 'nearest', axis: 'x', intersect: false },
+          scales: {
+            x: { ...scale, type: 'linear', min: 0, ticks: { ...scale.ticks, callback: (value) => `Yr ${value}` } },
+            y: { ...scale, beginAtZero: true, ticks: { ...scale.ticks, callback: compactCurrency } },
+          },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                title: ([point]) => point.label === '0' ? 'Start' : `Year ${Number(point.parsed.x.toFixed(2))}`,
+                label: ({ dataset, parsed }) => `${dataset.label}: ${formatCurrency(parsed.y, true)}`,
+              },
+            },
+          },
+        }}
+      />
+    </div>
+  );
+}

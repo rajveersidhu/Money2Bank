@@ -1,64 +1,32 @@
-# 💰 Money2Bank Financial Calculators
+# Money2Bank
 
-**Live Demo:** [https://money2bank.vercel.app](https://money2bank.vercel.app)
+Money2Bank is a browser-based suite for exploring mortgage payments, fixed-rate loans, investment growth, and savings goals.
 
-Money2Bank is a modern suite of **financial calculators** that empower users to make informed financial decisions through intuitive design, dynamic calculations, and real-time visual insights.  
-It combines accuracy, speed, and simplicity - helping users understand their mortgage, investment, savings, and loan scenarios in one unified dashboard.
+- **Mortgage** estimates principal and interest with monthly or accelerated biweekly payments. Add recurring or one-time extra payments to see the effect on payoff and interest.
+- **Investment** projects a portfolio from an initial balance and monthly contributions. The annual return can be positive, zero, or negative.
+- **Loan** shows the estimated monthly payment, remaining balance, and yearly amortization schedule.
+- **Savings** estimates when a starting balance and regular deposits could reach a goal, up to a 50-year horizon.
 
----
+Use the schedule to inspect or export the year-by-year figures as CSV, or print a calculation. Each calculator remembers its inputs in the current browser. Share creates a link with the current inputs, and opening that link leaves the recipient's saved inputs intact.
 
-## 🚀 Overview
+## Run locally
 
-The **Money2Bank Financial Calculators** platform transforms complex financial formulas into an easy-to-use, interactive experience.  
-Whether you’re planning a mortgage, evaluating an investment, or setting savings goals, Money2Bank provides instant results and detailed visualizations that make finance accessible to everyone.
+Use Node.js 20.19 or later in the 20.x line, or Node.js 22.12 or later.
 
-This enhanced version focuses on:
-- Performance optimization
-- User-friendly UI design
-- Accurate financial computations
-- Responsive layout across devices
+```sh
+npm ci
+npm run dev
+npm run lint
+npm test
+npm run build
+```
 
----
+The production build is written to `dist/`. Use `npm run preview` to preview it locally. The app uses React, Vite, Lucide, Chart.js, and plain CSS.
 
-## 🧾 Key Features
+## Calculation assumptions
 
-✅ **Mortgage Calculator** – Breaks down monthly payments, principal vs. interest, and amortization schedules  
-✅ **Investment Calculator** – Projects compound growth over time with real-time charts  
-✅ **Loan Calculator** – Analyzes payment structures for different term lengths and interest rates  
-✅ **Savings Planner** – Estimates future value based on regular contributions and interest rates  
-✅ **Dynamic Charting** – Uses interactive visualizations to highlight trends and comparisons  
-✅ **Amortization Table** – Displays detailed payment breakdowns with export options  
-✅ **Responsive Design** – Works seamlessly on desktop, tablet, and mobile devices  
+- Mortgage and loan estimates assume fixed-rate principal and interest in USD. Taxes, insurance, HOA dues, and loan fees are excluded. Accelerated biweekly mortgages use half the scheduled monthly payment across 26 periods per year. One-time mortgage payments apply at the end of the selected payment year.
+- Investment and savings projections divide the entered annual rate into 12 monthly periods. Investment contributions post at the end of the month. Savings deposits post at the start of the month. Investment projections exclude fees, taxes, and inflation.
+- Schedules aggregate the underlying payment or contribution periods by year, including a final partial year when applicable. Display and CSV amounts are rounded independently to two decimals where cents are shown.
 
----
-
-## 🧠 Enhancements from Previous Version
-
-- Optimized computational logic for faster rendering  
-- Modularized calculator components for easier maintenance  
-- Enhanced color scheme for better accessibility and readability  
-- Added tooltips and user guidance for first-time visitors  
-- Improved data validation and rounding precision  
-- Lightweight, mobile-first layout with adaptive grid system  
-- Deployed via Vercel for high availability and scalability  
-
----
-
-## 🧩 Tech Stack
-
-| Category | Technologies |
-|-----------|---------------|
-| **Frontend** | React.js, Tailwind CSS |
-| **Visualization** | Recharts / Chart.js |
-| **Deployment** | Vercel |
-| **Version Control** | Git & GitHub |
-| **Design Tools** | Figma (for UI mockups) |
-
----
-
-## ⚙️ Getting Started
-
-### 1️⃣ Clone the Repository
-```bash
-git clone https://github.com/rajveersidhu/Money2Bank.git
-cd Money2Bank
+[Fixed-rate payment methodology](https://www.consumerfinance.gov/ask-cfpb/how-do-mortgage-lenders-calculate-monthly-payments-en-1965/) · [Compound interest reference](https://www.investor.gov/financial-tools-calculators/calculators/compound-interest-calculator)
