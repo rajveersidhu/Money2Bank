@@ -9,27 +9,37 @@ import { formatMoney, formatNumber, formatRate, stripDollarPrefix } from '../../
 function MoneyEntry({ field, value, max, onChange }) {
   const id = useId();
   const [draft, setDraft] = useState(null);
-  const [error, setError] = useState('');
+  const [showError, setShowError] = useState(false);
   const isDownPayment = field.key === 'downPayment';
   const percent = isDownPayment ? 100 * value / max : null;
 
   function applyAmount(amount) {
     setDraft(null);
-    setError('');
-    onChange(amount);
+    setShowError(false);
+    if (amount !== value) onChange(amount);
   }
 
-  function commit(text) {
+  function readAmount(text) {
     const trimmed = stripDollarPrefix(text);
     const amount = Number(trimmed.replaceAll(',', ''));
     if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{0,2})?$/.test(trimmed) || !Number.isFinite(amount)) {
-      setError('Enter a dollar amount with up to two decimal places.');
-    } else if (amount < field.min) {
-      setError('Enter a home price greater than zero.');
-    } else if (amount > max) {
-      setError(isDownPayment ? 'Down payment must be at or below the home price.' : `Enter ${formatMoney(max, true)} or less.`);
-    } else {
-      applyAmount(amount);
+      return { error: 'Enter a dollar amount with up to two decimal places.' };
+    }
+    if (amount < field.min) return { error: 'Enter a home price greater than zero.' };
+    if (amount > max) {
+      return { error: isDownPayment ? 'Down payment must be at or below the home price.' : `Enter ${formatMoney(max, true)} or less.` };
+    }
+    return { amount };
+  }
+
+  const entry = draft === null ? null : readAmount(draft);
+  const error = showError && entry?.error;
+
+  function editAmount(text) {
+    setDraft(text);
+    if (isDownPayment) {
+      const { amount } = readAmount(text);
+      if (amount !== undefined && amount !== value) onChange(amount);
     }
   }
 
@@ -49,16 +59,17 @@ function MoneyEntry({ field, value, max, onChange }) {
           value={draft ?? formatNumber(value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={error || !isDownPayment ? `${id}-hint` : undefined}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setError('');
+          onChange={(event) => editAmount(event.target.value)}
+          onBlur={() => {
+            if (!entry) return;
+            if (entry.error) setShowError(true);
+            else applyAmount(entry.amount);
           }}
-          onBlur={() => { if (draft !== null) commit(draft); }}
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur();
             if (event.key === 'Escape') {
               setDraft(null);
-              setError('');
+              setShowError(false);
             }
           }}
         />
@@ -90,7 +101,7 @@ function MoneyEntry({ field, value, max, onChange }) {
 function NumericField({ field, value, max, onChange, dark }) {
   const id = useId();
   const [draft, setDraft] = useState(null);
-  const [error, setError] = useState('');
+  const [showError, setShowError] = useState(false);
   const { label, min, step, unit, sliderMax } = field;
   const rangeLimit = (amount) => Math.min(max, Math.max(sliderMax, Math.ceil(amount)));
   // Keep an expanded range steady while the slider is being adjusted.
@@ -100,20 +111,23 @@ function NumericField({ field, value, max, onChange, dark }) {
   const boundLabel = (amount) => unit === '$' ? formatMoney(amount, !Number.isInteger(amount)) : `${displayValue(amount)}${unit === '%' ? '%' : ''}`;
   const sliderValueLabel = (amount) => unit === 'mo' ? `${amount} ${amount === 1 ? 'month' : 'months'}` : boundLabel(amount);
 
-  function applyDraft(text, finalize = false) {
+  function readNumber(text) {
     const cleaned = (unit === '$' ? stripDollarPrefix(text) : text.trim()).replaceAll(',', '');
     const number = Number(cleaned);
-    let message = '';
     if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(cleaned) || !Number.isFinite(number)) {
-      message = 'Enter a number.';
-    } else if (number < min) {
-      message = `Enter ${boundLabel(min)} or more.`;
-    } else if (number > max) {
-      message = `Enter ${boundLabel(max)} or less.`;
+      return { error: 'Enter a number.' };
     }
+    if (number < min) return { error: `Enter ${boundLabel(min)} or more.` };
+    if (number > max) return { error: `Enter ${boundLabel(max)} or less.` };
+    return { number };
+  }
 
+  const error = showError && draft !== null && readNumber(draft).error;
+
+  function applyDraft(text, finalize = false) {
+    const { error: message, number } = readNumber(text);
     setDraft(finalize && !message ? null : text);
-    setError(finalize ? message : '');
+    if (finalize) setShowError(Boolean(message));
     if (message) return;
     if (finalize && sliderMax !== undefined) setExpandedMax(rangeLimit(number));
     onChange(number);
@@ -138,7 +152,7 @@ function NumericField({ field, value, max, onChange, dark }) {
               if (event.key === 'Enter') event.currentTarget.blur();
               if (event.key === 'Escape') {
                 setDraft(null);
-                setError('');
+                setShowError(false);
               }
             }}
           />
@@ -156,7 +170,7 @@ function NumericField({ field, value, max, onChange, dark }) {
         dark={dark}
         onChange={(amount) => {
           setDraft(null);
-          setError('');
+          setShowError(false);
           onChange(amount);
         }}
       />
