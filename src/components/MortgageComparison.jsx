@@ -53,6 +53,14 @@ export default function MortgageComparison({ inputs, currentResult, dark }) {
       : calculateMortgage({ ...inputs, paymentFrequency: frequency }),
   }));
   const monthly = scenarios[0].result;
+  const hasBalance = monthly.periods > 0;
+  // Equal displayed interest amounts share the highlight. Payoff uses elapsed time before rounding.
+  const lowestInterest = formatMoney(Math.min(...scenarios.map(({ result }) => result.totalInterest)), true);
+  const fastestPayoff = Math.min(...scenarios.map(({ result }) => result.periods / result.periodsPerYear));
+  const interestLeaders = scenarios.filter(({ result }) => formatMoney(result.totalInterest, true) === lowestInterest).length;
+  const payoffLeaders = scenarios.filter(({ result }) => result.periods / result.periodsPerYear === fastestPayoff).length;
+  const sameInterest = interestLeaders === scenarios.length;
+  const samePayoff = payoffLeaders === scenarios.length;
 
   return (
     <>
@@ -78,6 +86,9 @@ export default function MortgageComparison({ inputs, currentResult, dark }) {
               {scenarios.map(({ frequency, label, pattern, result }) => {
                 const difference = Math.round((result.totalInterest - monthly.totalInterest) * 100) / 100;
                 const selected = frequency === inputs.paymentFrequency;
+                const interest = formatMoney(result.totalInterest, true);
+                const leadsInterest = hasBalance && !sameInterest && interest === lowestInterest;
+                const leadsPayoff = hasBalance && !samePayoff && result.periods / result.periodsPerYear === fastestPayoff;
                 return (
                   <tr key={frequency} data-selected={selected}>
                     <th scope="row">
@@ -87,13 +98,19 @@ export default function MortgageComparison({ inputs, currentResult, dark }) {
                     </th>
                     <td><span className="comparison-amount"><MotionValue value={formatMoney(result.payment, true)} motionOrder={result.payment} /></span></td>
                     <td>
-                      <span className="comparison-amount"><MotionValue value={formatMoney(result.totalInterest, true)} motionOrder={result.totalInterest} /></span>
+                      <span className="comparison-amount"><MotionValue value={interest} motionOrder={result.totalInterest} /></span>
+                      {leadsInterest && (
+                        <div><span className="comparison-highlight">Lowest interest{interestLeaders > 1 && ' (tie)'}</span></div>
+                      )}
                       {difference !== 0 && (
                         <small><span className="comparison-amount">{formatMoney(Math.abs(difference), true)}</span> {difference < 0 ? 'less' : 'more'} vs. monthly</small>
                       )}
                     </td>
                     <td>
                       {formatPayoffTime(result.periods, result.periodsPerYear)}
+                      {leadsPayoff && (
+                        <div><span className="comparison-highlight">Fastest payoff{payoffLeaders > 1 && ' (tie)'}</span></div>
+                      )}
                       {frequency !== 'monthly' && monthly.periods > 0 && (
                         <small>{formatPayoffDifference(result, monthly)}</small>
                       )}
@@ -105,6 +122,13 @@ export default function MortgageComparison({ inputs, currentResult, dark }) {
             </tbody>
           </table>
         </div>
+        {hasBalance && (sameInterest || samePayoff) && (
+          <p className="comparison-note">
+            {sameInterest && 'All three options have the same total interest.'}
+            {sameInterest && samePayoff && ' '}
+            {samePayoff && 'All three options have the same payoff time.'}
+          </p>
+        )}
         {inputs.extraPayment > 0 && (
           <p className="comparison-note">
             Each option includes {formatMoney(inputs.extraPayment, true)} extra per payment. The total extra paid each year depends on the payment frequency.
