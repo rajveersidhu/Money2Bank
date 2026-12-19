@@ -1,22 +1,30 @@
 import { GlassSurface } from './ui/GlassSurface.jsx';
+import MotionValue from './ui/MotionValue.jsx';
 import { createElement, lazy, Suspense } from 'react';
 import { ArrowDownRight, ArrowUpRight, CircleDollarSign, Info, Target } from 'lucide-react';
 import { compactMoney, formatMoney, formatDuration, formatPayoffTime } from '../utils/formatters.js';
 
 const Chart = lazy(() => import('./charts/ChartWrapper.jsx'));
 
-function ResultBanner({ label, value, detail, metrics, icon }) {
+function ResultBanner({ label, value, motionOrder, detail, metrics, icon }) {
   return (
     <GlassSurface className="result-banner" aria-labelledby="result-label" aria-live="polite" aria-atomic="true">
       <div className="result-top">
         <span id="result-label" className="result-label">{label}</span>
         {createElement(icon, { className: 'result-icon', size: 20, 'aria-hidden': true })}
       </div>
-      <div className="result-value">{value}</div>
+      <div className="result-value"><MotionValue value={value} motionOrder={motionOrder} /></div>
       <p className="result-detail">{detail}</p>
       <dl className="result-metrics">
         {metrics.map(([name, amount]) => (
-          <div key={name}><dt>{name}</dt><dd>{amount}</dd></div>
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>
+              {typeof amount === 'number'
+                ? <MotionValue value={formatMoney(amount, true)} motionOrder={amount} />
+                : amount}
+            </dd>
+          </div>
         ))}
       </dl>
     </GlassSurface>
@@ -95,33 +103,36 @@ export default function CalculatorResults({ type, inputs, result, dark, assumpti
     banner = {
       label: `Estimated ${interval} payment`,
       value: formatMoney(result.payment, true),
+      motionOrder: result.payment,
       detail: inputs.extraPayment
         ? `Principal and interest · ${formatMoney(inputs.extraPayment, true)} extra per payment`
         : 'Principal and interest',
       icon: CircleDollarSign,
-      metrics: [['Total interest', formatMoney(result.totalInterest, true)], ['Total repaid', formatMoney(result.totalPaid, true)], ['Payoff time', payoff]],
+      metrics: [['Total interest', result.totalInterest], ['Total repaid', result.totalPaid], ['Payoff time', payoff]],
     };
   } else if (type === 'investment') {
     banner = {
       label: 'Projected portfolio value',
       value: formatMoney(result.balance, true),
+      motionOrder: result.balance,
       detail: `After ${formatDuration(result.month)}`,
       icon: ArrowUpRight,
-      metrics: [['Total contributed', formatMoney(result.contributed, true)], ['Investment gain / loss', formatMoney(result.earned, true)]],
+      metrics: [['Total contributed', result.contributed], ['Investment gain / loss', result.earned]],
     };
   } else {
     banner = {
       label: 'Estimated time to goal',
       value: result.reached ? (result.month === 0 ? 'Goal reached' : formatDuration(result.month)) : 'Beyond 50 years',
+      motionOrder: result.month,
       detail: result.reached ? `Savings goal of ${formatMoney(inputs.targetAmount, true)}` : `Projected shortfall of ${formatMoney(inputs.targetAmount - result.balance, true)} after 50 years`,
       icon: Target,
-      metrics: [['Ending balance', formatMoney(result.balance, true)], ['Total saved', formatMoney(result.contributed, true)], ['Interest earned', formatMoney(result.earned, true)]],
+      metrics: [['Ending balance', result.balance], ['Total saved', result.contributed], ['Interest earned', result.earned]],
     };
   }
 
   return (
     <div className="calculator-grid">
-      <ResultBanner {...banner} />
+      <ResultBanner key={type} {...banner} />
       {children}
       <div className="result-details">
         {type === 'mortgage'

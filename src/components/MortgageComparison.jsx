@@ -1,4 +1,5 @@
 import { GlassSurface } from './ui/GlassSurface.jsx';
+import MotionValue from './ui/MotionValue.jsx';
 import { lazy, Suspense } from 'react';
 import { ChartNoAxesCombined, Columns3 } from 'lucide-react';
 import { calculateMortgage } from '../utils/calculations.js';
@@ -81,7 +82,7 @@ export default function MortgageComparison({ inputs, currentResult, dark }) {
               <tr>
                 <th scope="row">Regular payment</th>
                 {scenarios.map(({ frequency, result }) => (
-                  <td key={frequency} data-selected={frequency === inputs.paymentFrequency}><span className="comparison-amount">{formatMoney(result.payment, true)}</span></td>
+                  <td key={frequency} data-selected={frequency === inputs.paymentFrequency}><span className="comparison-amount"><MotionValue value={formatMoney(result.payment, true)} motionOrder={result.payment} /></span></td>
                 ))}
               </tr>
               <tr>
@@ -90,7 +91,7 @@ export default function MortgageComparison({ inputs, currentResult, dark }) {
                   const difference = Math.round((result.totalInterest - monthlyInterest) * 100) / 100;
                   return (
                     <td key={frequency} data-selected={frequency === inputs.paymentFrequency}>
-                      <span className="comparison-amount">{formatMoney(result.totalInterest, true)}</span>
+                      <span className="comparison-amount"><MotionValue value={formatMoney(result.totalInterest, true)} motionOrder={result.totalInterest} /></span>
                       {difference !== 0 && (
                         <small><span className="comparison-amount">{formatMoney(Math.abs(difference), true)}</span> {difference < 0 ? 'less' : 'more'} than monthly</small>
                       )}
