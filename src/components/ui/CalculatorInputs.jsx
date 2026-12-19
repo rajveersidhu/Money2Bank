@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { fieldMax } from '../../utils/calculators.js';
-import { formatMoney, formatNumber, stripDollarPrefix } from '../../utils/formatters.js';
+import { formatMoney, formatNumber, formatRate, stripDollarPrefix } from '../../utils/formatters.js';
 
 function MoneyEntry({ field, value, max, onChange }) {
   const id = useId();
@@ -89,7 +89,8 @@ function NumericField({ field, value, max, onChange }) {
   const [draft, setDraft] = useState(null);
   const { label, min, step, unit } = field;
   const progress = max > min ? 100 * (value - min) / (max - min) : 0;
-  const boundLabel = (amount) => unit === '$' ? formatMoney(amount) : `${formatNumber(amount)}${unit === '%' ? '%' : ''}`;
+  const displayValue = unit === '%' ? formatRate : formatNumber;
+  const boundLabel = (amount) => unit === '$' ? formatMoney(amount, !Number.isInteger(amount)) : `${displayValue(amount)}${unit === '%' ? '%' : ''}`;
 
   function applyDraft(text, finalize = false) {
     setDraft(finalize ? null : text);
@@ -109,7 +110,7 @@ function NumericField({ field, value, max, onChange }) {
             id={id}
             type="text"
             inputMode={min < 0 ? 'text' : unit === '%' || unit === '$' ? 'decimal' : 'numeric'}
-            value={draft ?? formatNumber(value)}
+            value={draft ?? displayValue(value)}
             onChange={(event) => applyDraft(event.target.value)}
             onBlur={() => { if (draft !== null) applyDraft(draft, true); }}
             onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
@@ -161,6 +162,14 @@ export default function CalculatorInputs({ config, inputs, update, reset }) {
         <button type="button" onClick={reset} className="text-button reset-button"><RotateCcw size={14} /> Reset</button>
       </div>
       <div className="fields">{config.fields.map(field)}</div>
+      {config.choice && (
+        <label className="rate-choice">
+          <span>{config.choice.label}</span>
+          <select value={inputs[config.choice.key]} onChange={(event) => update(config.choice.key, event.target.value)}>
+            {config.choice.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      )}
       {config.extraFields && (
         <>
           <fieldset className="frequency">
@@ -168,7 +177,7 @@ export default function CalculatorInputs({ config, inputs, update, reset }) {
             <div className="segmented">
               {[
                 ['monthly', 'Monthly'],
-                ['biweekly', 'Biweekly'],
+                ['biweekly', 'Accelerated biweekly'],
               ].map(([value, label]) => (
                 <label key={value}>
                   <input

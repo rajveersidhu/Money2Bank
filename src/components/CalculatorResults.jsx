@@ -1,6 +1,6 @@
 import { createElement, lazy, Suspense } from 'react';
 import { ArrowDownRight, ArrowUpRight, CircleDollarSign, Info, Target } from 'lucide-react';
-import { formatMoney, formatDuration } from '../utils/formatters.js';
+import { compactMoney, formatMoney, formatDuration } from '../utils/formatters.js';
 
 const Chart = lazy(() => import('./charts/ChartWrapper.jsx'));
 
@@ -31,7 +31,7 @@ function MortgageBreakdown({ result, biweekly }) {
       <p>Where your money goes over the life of the loan.</p>
       <div className="breakdown-body">
         <div className="donut" style={{ '--principal': `${principalShare}%` }} aria-hidden="true">
-          <div><span>Total repaid</span><strong>{formatMoney(result.totalPaid)}</strong></div>
+          <div><span>Total repaid</span><strong>{result.totalPaid >= 1_000_000 ? compactMoney(result.totalPaid) : formatMoney(result.totalPaid, true)}</strong></div>
         </div>
         <dl className="breakdown-legend">
           <div><dt><i /> Principal <small>{result.totalPaid ? percent : 0}%</small></dt><dd>{formatMoney(result.principal, true)}</dd></div>
@@ -100,7 +100,7 @@ export default function CalculatorResults({ type, inputs, result, dark, assumpti
         ? `Principal and interest · ${formatMoney(inputs.extraPayment, true)} extra per payment`
         : 'Principal and interest',
       icon: CircleDollarSign,
-      metrics: [['Total interest', formatMoney(result.totalInterest)], ['Total repaid', formatMoney(result.totalPaid)], ['Payoff time', payoff]],
+      metrics: [['Total interest', formatMoney(result.totalInterest, true)], ['Total repaid', formatMoney(result.totalPaid, true)], ['Payoff time', payoff]],
     };
   } else if (type === 'investment') {
     banner = {
@@ -108,15 +108,15 @@ export default function CalculatorResults({ type, inputs, result, dark, assumpti
       value: formatMoney(result.balance, true),
       detail: `After ${formatDuration(result.month)}`,
       icon: ArrowUpRight,
-      metrics: [['Total contributed', formatMoney(result.contributed)], ['Investment gain / loss', formatMoney(result.earned)]],
+      metrics: [['Total contributed', formatMoney(result.contributed, true)], ['Investment gain / loss', formatMoney(result.earned, true)]],
     };
   } else {
     banner = {
       label: 'Estimated time to goal',
       value: result.reached ? (result.month === 0 ? 'Goal reached' : formatDuration(result.month)) : 'Beyond 50 years',
-      detail: result.reached ? `Savings goal of ${formatMoney(inputs.targetAmount)}` : `Projected shortfall of ${formatMoney(inputs.targetAmount - result.balance)} after 50 years`,
+      detail: result.reached ? `Savings goal of ${formatMoney(inputs.targetAmount, true)}` : `Projected shortfall of ${formatMoney(inputs.targetAmount - result.balance, true)} after 50 years`,
       icon: Target,
-      metrics: [['Ending balance', formatMoney(result.balance)], ['Total saved', formatMoney(result.contributed)], ['Interest earned', formatMoney(result.earned)]],
+      metrics: [['Ending balance', formatMoney(result.balance, true)], ['Total saved', formatMoney(result.contributed, true)], ['Interest earned', formatMoney(result.earned, true)]],
     };
   }
 

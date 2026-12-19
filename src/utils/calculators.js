@@ -4,8 +4,8 @@ const money = (key, label, min, max, step) => ({ key, label, min, max, step, uni
 const years = (key, label, max) => ({ key, label, min: 1, max, step: 1, unit: 'yrs' });
 const rate = (key, label, min, max) => ({ key, label, min, max, step: 0.1, unit: '%' });
 
-// Keep amount inputs within JavaScript's safe integer range when expressed in cents.
-const maxCurrencyAmount = Number.MAX_SAFE_INTEGER / 100;
+// Leave room for lifetime interest at the longest term and highest supported mortgage rate.
+const maxCurrencyAmount = 5_000_000_000_000;
 
 export const calculators = {
   mortgage: {
@@ -15,21 +15,25 @@ export const calculators = {
     inputDescription: 'Enter the price and terms of your home loan.',
     defaults: {
       homePrice: 300000, downPayment: 60000, loanTerm: 30, interestRate: 6.5,
-      paymentFrequency: 'monthly', extraPayment: 0, oneTimePayment: 0, oneTimePaymentYear: 1,
+      paymentFrequency: 'monthly', compounding: 'monthly', extraPayment: 0, oneTimePayment: 0, oneTimePaymentYear: 1,
     },
     fields: [
       money('homePrice', 'Home price', 0.01, maxCurrencyAmount),
       money('downPayment', 'Down payment', 0, 'homePrice'),
-      years('loanTerm', 'Loan term', 50),
+      years('loanTerm', 'Amortization period', 50),
       rate('interestRate', 'Interest rate', 0, 25),
     ],
+    choice: {
+      key: 'compounding', label: 'Interest compounding',
+      options: [['monthly', 'Monthly'], ['semiannual', 'Twice a year']],
+    },
     extraFields: [
       money('extraPayment', 'Extra per payment', 0, 15000, 50),
       money('oneTimePayment', 'One-time payment', 0, 100000, 1000),
       { ...years('oneTimePaymentYear', 'Apply at end of year', 'loanTerm'), unit: '' },
     ],
     calculate: calculateMortgage,
-    assumptions: 'Estimates fixed-rate principal and interest using the annual rate divided by payment frequency. Excludes taxes, insurance, HOA dues, and fees. Accelerated biweekly payments are half the monthly amount, paid 26 times a year.',
+    assumptions: 'The rate stays fixed over the full amortization period. The payment covers principal and interest. Taxes, insurance, HOA dues, and fees are excluded. Accelerated biweekly is half the monthly payment, paid 26 times a year.',
   },
   loan: {
     label: 'Loan',
@@ -43,37 +47,45 @@ export const calculators = {
       rate('interestRate', 'Interest rate', 0, 50),
     ],
     calculate: calculateLoan,
-    assumptions: 'Fixed-rate monthly payments. Totals include principal and interest and exclude origination fees and other charges.',
+    assumptions: 'Fixed-rate monthly payments use one-twelfth of the annual interest rate each month. Totals include principal and interest and exclude fees.',
   },
   investment: {
     label: 'Investment',
     description: 'Explore how contributions and a hypothetical annual return could change your portfolio over time.',
     inputTitle: 'Investment details',
     inputDescription: 'Set your starting amount, contribution, and time horizon.',
-    defaults: { initialAmount: 10000, monthlyContribution: 500, years: 10, returnRate: 7 },
+    defaults: { initialAmount: 10000, monthlyContribution: 500, years: 10, returnRate: 7, rateBasis: 'nominal' },
     fields: [
       money('initialAmount', 'Initial investment', 0, 100000, 500),
       money('monthlyContribution', 'Monthly contribution', 0, 5000, 50),
       years('years', 'Time horizon', 40),
       rate('returnRate', 'Annual return', -25, 25),
     ],
+    choice: {
+      key: 'rateBasis', label: 'Return type',
+      options: [['nominal', 'Nominal annual rate'], ['effective', 'Effective annual return']],
+    },
     calculate: calculateInvestment,
-    assumptions: 'Assumes a constant annual rate compounded monthly and contributions at the end of each month. Excludes taxes, fees, and inflation. Actual returns fluctuate.',
+    assumptions: 'The nominal annual rate is divided by 12. The effective annual return is spread across 12 compounding periods. Contributions are added at month end. Excludes taxes, fees, and inflation.',
   },
   savings: {
     label: 'Savings',
     description: 'See when you could reach a savings goal with a starting balance and regular deposits.',
     inputTitle: 'Savings goal',
     inputDescription: 'Set your target and how much you plan to save.',
-    defaults: { targetAmount: 50000, startingBalance: 0, monthlySavings: 500, interestRate: 3 },
+    defaults: { targetAmount: 50000, startingBalance: 0, monthlySavings: 500, interestRate: 3, rateBasis: 'nominal' },
     fields: [
       money('targetAmount', 'Target amount', 1000, 200000, 1000),
       money('startingBalance', 'Starting balance', 0, 200000, 1000),
       money('monthlySavings', 'Monthly deposit', 0, 5000, 50),
       rate('interestRate', 'Annual interest rate', 0, 25),
     ],
+    choice: {
+      key: 'rateBasis', label: 'Rate type',
+      options: [['nominal', 'Nominal annual rate'], ['effective', 'Annual percentage yield (APY)']],
+    },
     calculate: calculateSavings,
-    assumptions: 'Assumes a constant annual rate compounded monthly, with deposits at the start of each month. The projection ends at your goal or after 50 years.',
+    assumptions: 'Deposits are added at the start of each month. The projection checks the balance at month end for up to 50 years. Choose APY if your quoted rate already includes annual compounding.',
   },
 };
 
@@ -86,13 +98,13 @@ export function fieldMax(field, inputs) {
 }
 
 export function normalizeInputs(type, raw) {
-  const { defaults, fields, extraFields = [] } = calculators[type];
+  const { defaults, fields, extraFields = [], choice } = calculators[type];
   const inputs = { ...defaults };
   for (const field of [...fields, ...extraFields]) {
     const value = raw?.[field.key];
     const max = fieldMax(field, inputs);
     if (typeof value === 'number' && Number.isFinite(value)) {
-      const precision = field.unit === 'yrs' || field.unit === '' ? 0 : 2;
+      const precision = field.unit === '%' ? 4 : field.unit === '$' ? 2 : 0;
       const rounded = Number(value.toFixed(precision));
       inputs[field.key] = Math.min(max, Math.max(field.min, rounded));
     } else {
@@ -100,6 +112,7 @@ export function normalizeInputs(type, raw) {
     }
   }
   if (type === 'mortgage' && raw?.paymentFrequency === 'biweekly') inputs.paymentFrequency = 'biweekly';
+  if (choice?.options.some(([value]) => value === raw?.[choice.key])) inputs[choice.key] = raw[choice.key];
   return inputs;
 }
 

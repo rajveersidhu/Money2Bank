@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { amortize, calculateInvestment, calculateMortgage, calculateSavings } from '../src/utils/calculations.js';
+import { amortize, calculateInvestment, calculateLoan, calculateMortgage, calculateSavings } from '../src/utils/calculations.js';
 import { calculators, normalizeInputs, parseScenario, scenarioUrl } from '../src/utils/calculators.js';
 import { scheduleCsv } from '../src/utils/exportUtils.js';
 import { compactMoney, formatMoney, stripDollarPrefix } from '../src/utils/formatters.js';
@@ -9,12 +9,37 @@ function closeTo(actual, expected, difference = 0.005) {
   assert.ok(Math.abs(actual - expected) < difference, `Expected ${actual} to be within ${difference} of ${expected}`);
 }
 
+const cents = (value) => Math.round(value * 100);
+
 function checkLoanTotals(result) {
-  const sum = (key) => result.schedule.reduce((total, row) => total + row[key], 0);
-  closeTo(sum('principal'), result.principal);
-  closeTo(sum('interest'), result.totalInterest);
-  closeTo(sum('payment'), result.totalPaid);
-  if (result.principal > 0) assert.equal(result.schedule.at(-1).balance, 0);
+  const sum = (key) => result.schedule.reduce((total, row) => total + cents(row[key]), 0);
+  assert.equal(sum('principal'), cents(result.principal));
+  assert.equal(sum('interest'), cents(result.totalInterest));
+  assert.equal(sum('payment'), cents(result.totalPaid));
+
+  let previousBalance = cents(result.principal);
+  for (const row of result.schedule) {
+    assert.equal(cents(row.payment), cents(row.principal) + cents(row.interest));
+    assert.equal(previousBalance - cents(row.principal), cents(row.balance));
+    previousBalance = cents(row.balance);
+  }
+  assert.equal(previousBalance, 0);
+}
+
+function checkGrowthTotals(result, initial) {
+  let previousBalance = cents(initial);
+  let totalContributed = cents(initial);
+  let totalEarned = 0;
+  for (const row of result.schedule) {
+    totalContributed += cents(row.contribution);
+    totalEarned += cents(row.interest);
+    assert.equal(cents(row.contributed), totalContributed);
+    assert.equal(cents(row.balance), previousBalance + cents(row.contribution) + cents(row.interest));
+    previousBalance = cents(row.balance);
+  }
+  assert.equal(previousBalance, cents(result.balance));
+  assert.equal(totalContributed, cents(result.contributed));
+  assert.equal(totalEarned, cents(result.earned));
 }
 
 test('fixed mortgage matches the standard $100,000 at 4% for 30 years example', () => {
@@ -69,7 +94,7 @@ test('investment summary and annual rows agree with end-of-month deposits', () =
   const factor = (1 + monthly) ** 120;
   closeTo(result.balance, 10000 * factor + 500 * (factor - 1) / monthly);
   closeTo(result.schedule.at(-1).balance, result.balance);
-  closeTo(result.schedule.reduce((total, row) => total + row.interest, 0), result.earned);
+  checkGrowthTotals(result, 10000);
 });
 
 test('investment supports zero and negative returns', () => {
@@ -88,6 +113,7 @@ test('savings includes the final partial year and credits beginning-of-month dep
   closeTo(result.balance, 500 * 1.01 * (1.01 ** 5 - 1) / 0.01);
   assert.equal(result.schedule.at(-1).month, 5);
   assert.equal(result.schedule.at(-1).contribution, 2500);
+  checkGrowthTotals(result, 0);
 });
 
 test('savings distinguishes an unreachable goal from one already met', () => {
@@ -159,4 +185,76 @@ test('monetary values use a plain dollar sign and accept existing pasted formats
   assert.equal(compactMoney(1234000), '$1.2M');
   assert.equal(stripDollarPrefix(' $1,234.50 '), '1,234.50');
   assert.equal(stripDollarPrefix('CA$1,234.50'), '1,234.50');
+});
+
+test('twice-yearly mortgage matches the published 25-year fixed mortgage benchmark', () => {
+  const result = calculateMortgage({
+    ...calculators.mortgage.defaults, homePrice: 100000, downPayment: 0,
+    interestRate: 5, loanTerm: 25, compounding: 'semiannual',
+  });
+  assert.equal(cents(result.payment), 58160);
+  assert.equal(result.periods, 300);
+  assert.equal(result.totalInterest, 74481.50);
+  assert.equal(result.totalPaid, 174481.50);
+  checkLoanTotals(result);
+});
+
+test('accelerated payments use the equivalent biweekly interest rate', () => {
+  const result = amortize({ principal: 200000, annualRate: 5, years: 25, compounding: 'semiannual', frequency: 'biweekly' });
+  const rate = 1.025 ** (2 / 26) - 1;
+  const factor = (1 + rate) ** 26;
+  const firstYearBalance = 200000 * factor - (581.604985037 / rate) * (factor - 1);
+  closeTo(result.schedule[0].balance, firstYearBalance);
+  assert.equal(result.periods, 559);
+  checkLoanTotals(result);
+});
+
+test('ordinary fixed-rate loan matches the closed-form payment and payoff totals', () => {
+  const result = calculateLoan({ loanAmount: 10000, interestRate: 6, loanTerm: 3 });
+  assert.equal(cents(result.payment), 30422);
+  assert.equal(result.totalPaid, 10951.90);
+  assert.equal(result.totalInterest, 951.90);
+  checkLoanTotals(result);
+});
+
+test('an effective annual return produces exactly the entered annual growth', () => {
+  const result = calculateInvestment({
+    initialAmount: 10000, monthlyContribution: 0, returnRate: -12.5, years: 2, rateBasis: 'effective',
+  });
+  assert.equal(result.schedule[0].balance, 8750);
+  assert.equal(result.balance, 7656.25);
+  checkGrowthTotals(result, 10000);
+});
+
+test('savings APY reaches the modeled annual yield after twelve months', () => {
+  const result = calculateSavings({
+    startingBalance: 1000, targetAmount: 1050, monthlySavings: 0, interestRate: 5, rateBasis: 'effective',
+  });
+  assert.equal(result.month, 12);
+  assert.equal(result.balance, 1050);
+  assert.equal(result.reached, true);
+  checkGrowthTotals(result, 1000);
+});
+
+test('rate precision and calculation options survive normalization and sharing', () => {
+  const base = new URL('https://example.test/');
+  for (const [type, settings] of Object.entries({
+    mortgage: { interestRate: 4.125, compounding: 'semiannual' },
+    loan: { interestRate: 0.0625 },
+    investment: { returnRate: -3.125, rateBasis: 'effective' },
+    savings: { interestRate: 4.125, rateBasis: 'effective' },
+  })) {
+    const data = normalizeInputs(type, settings);
+    for (const [key, value] of Object.entries(settings)) assert.equal(data[key], value);
+    assert.deepEqual(parseScenario(new URL(scenarioUrl(base, type, data))), { type, data });
+  }
+  assert.equal(normalizeInputs('mortgage', {}).compounding, 'monthly');
+  assert.equal(normalizeInputs('savings', { rateBasis: 'invalid' }).rateBasis, 'nominal');
+});
+
+test('tiny balances still have a payable amount and retire cleanly', () => {
+  const result = amortize({ principal: 0.01, annualRate: 0, years: 50 });
+  assert.equal(result.payment, 0.01);
+  assert.equal(result.periods, 1);
+  checkLoanTotals(result);
 });
