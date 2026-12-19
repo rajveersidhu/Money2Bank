@@ -25,17 +25,23 @@ function paddingToRemove(input, inputType, previousText) {
 }
 
 function formatMoneyEdit(input, inputType, previousText, wasPadded) {
+  const deleting = inputType?.startsWith('delete');
   const removed = wasPadded ? paddingToRemove(input, inputType, previousText) : -1;
   const text = removed < 0 ? input.value : input.value.slice(0, removed) + input.value.slice(removed + 1);
   const amountText = stripDollarPrefix(text);
-  const pattern = inputType?.startsWith('delete') ? unfinishedGrouping : moneyDraftPattern;
+  const pattern = deleting ? unfinishedGrouping : moneyDraftPattern;
   const parts = amountText.match(pattern);
   if (!parts) return { text };
 
   const [, whole, fraction = ''] = parts;
-  const paddedFraction = /^\.[1-9]$/.test(fraction);
-  const padded = paddedFraction || (wasPadded && removed < 0 && fraction === previousText.slice(-3));
-  const decimals = fraction === '.00' ? '' : paddedFraction ? fraction + '0' : fraction;
+  const previousFraction = previousText.match(/\.\d*$/)?.[0] ?? '';
+  const deletedCents = deleting && fraction !== previousFraction;
+  // Backspace after a synthetic zero deletes the cent digit it belongs to.
+  const backspacedPadding = wasPadded && inputType === 'deleteContentBackward' && text === previousText.slice(0, -1);
+  const dropDecimals = backspacedPadding || fraction === '.00' || (deletedCents && /^\.0*$/.test(fraction));
+  const paddedFraction = !deleting && /^\.[1-9]$/.test(fraction);
+  const padded = paddedFraction || (wasPadded && removed < 0 && fraction === previousFraction);
+  const decimals = dropDecimals ? '' : paddedFraction ? fraction + '0' : fraction;
   const grouped = whole.replaceAll(',', '').replace(/\B(?=(\d{3})+(?!\d))/g, ',') + decimals;
   if (grouped === input.value) return { text: grouped, padded };
 
