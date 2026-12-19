@@ -1,5 +1,4 @@
 import { calculateInvestment, calculateLoan, calculateMortgage, calculateSavings } from './calculations.js';
-import { isSupportedCurrency, normalizeCurrency } from './currencies.js';
 
 const money = (key, label, min, max, step) => ({ key, label, min, max, step, unit: '$' });
 const years = (key, label, max) => ({ key, label, min: 1, max, step: 1, unit: 'yrs' });
@@ -111,12 +110,12 @@ export function parseScenario(location) {
   try {
     const scenario = fragment ? JSON.parse(fragment) : legacy ? JSON.parse(atob(legacy)) : null;
     if (scenario && isCalculator(scenario.type)) {
-      if (scenario.currency != null && !isSupportedCurrency(scenario.currency)) return null;
+      // Links from the previous picker may still carry a dollar currency code.
+      if (scenario.currency != null && !['USD', 'CAD'].includes(scenario.currency)) return null;
 
       return {
         type: scenario.type,
         data: normalizeInputs(scenario.type, scenario.data),
-        currency: normalizeCurrency(scenario.currency),
       };
     }
   } catch {
@@ -125,9 +124,9 @@ export function parseScenario(location) {
   return null;
 }
 
-export function scenarioUrl(location, type, data, currency = 'USD') {
+export function scenarioUrl(location, type, data) {
   const url = new URL(location.origin);
   url.pathname = location.pathname;
-  url.hash = new URLSearchParams({ tool: type, scenario: JSON.stringify({ type, data, currency }) });
+  url.hash = new URLSearchParams({ tool: type, scenario: JSON.stringify({ type, data }) });
   return url.href;
 }

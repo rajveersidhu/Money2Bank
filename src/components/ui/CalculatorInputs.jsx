@@ -1,10 +1,9 @@
 import { useId, useState } from 'react';
 import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { fieldMax } from '../../utils/calculators.js';
-import { currencyFormatters, formatNumber } from '../../utils/formatters.js';
-import { currencies, stripCurrencyPrefix } from '../../utils/currencies.js';
+import { formatMoney, formatNumber, stripDollarPrefix } from '../../utils/formatters.js';
 
-function MoneyEntry({ field, value, max, currency, onChange }) {
+function MoneyEntry({ field, value, max, onChange }) {
   const id = useId();
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
@@ -18,14 +17,14 @@ function MoneyEntry({ field, value, max, currency, onChange }) {
   }
 
   function commit(text) {
-    const trimmed = stripCurrencyPrefix(text, currency);
+    const trimmed = stripDollarPrefix(text);
     const amount = Number(trimmed.replaceAll(',', ''));
     if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{0,2})?$/.test(trimmed) || !Number.isFinite(amount)) {
       setError('Enter a dollar amount with up to two decimal places.');
     } else if (amount < field.min) {
       setError('Enter a home price greater than zero.');
     } else if (amount > max) {
-      setError(isDownPayment ? 'Down payment must be at or below the home price.' : `Enter ${currencyFormatters[currency].money(max, true)} or less.`);
+      setError(isDownPayment ? 'Down payment must be at or below the home price.' : `Enter ${formatMoney(max, true)} or less.`);
     } else {
       applyAmount(amount);
     }
@@ -38,7 +37,7 @@ function MoneyEntry({ field, value, max, currency, onChange }) {
         {isDownPayment && <span className="down-payment-percent">{formatNumber(percent)}% of home price</span>}
       </div>
       <span className="numeric-box">
-        <span aria-hidden="true">{currencies[currency].symbol}</span>
+        <span aria-hidden="true">$</span>
         <input
           id={id}
           type="text"
@@ -85,16 +84,16 @@ function MoneyEntry({ field, value, max, currency, onChange }) {
   );
 }
 
-function NumericField({ field, value, max, currency, onChange }) {
+function NumericField({ field, value, max, onChange }) {
   const id = useId();
   const [draft, setDraft] = useState(null);
   const { label, min, step, unit } = field;
   const progress = max > min ? 100 * (value - min) / (max - min) : 0;
-  const boundLabel = (amount) => unit === '$' ? currencyFormatters[currency].money(amount) : `${formatNumber(amount)}${unit === '%' ? '%' : ''}`;
+  const boundLabel = (amount) => unit === '$' ? formatMoney(amount) : `${formatNumber(amount)}${unit === '%' ? '%' : ''}`;
 
   function applyDraft(text, finalize = false) {
     setDraft(finalize ? null : text);
-    const cleaned = (unit === '$' ? stripCurrencyPrefix(text, currency) : text.trim()).replaceAll(',', '');
+    const cleaned = (unit === '$' ? stripDollarPrefix(text) : text.trim()).replaceAll(',', '');
     const number = Number(cleaned);
     if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(cleaned) || !Number.isFinite(number)) return;
     if (finalize || (number >= min && number <= max)) onChange(number);
@@ -105,7 +104,7 @@ function NumericField({ field, value, max, currency, onChange }) {
       <div className="field-top">
         <label htmlFor={id}>{label}</label>
         <span className="numeric-box">
-          {unit === '$' && <span aria-hidden="true">{currencies[currency].symbol}</span>}
+          {unit === '$' && <span aria-hidden="true">$</span>}
           <input
             id={id}
             type="text"
@@ -138,7 +137,7 @@ function NumericField({ field, value, max, currency, onChange }) {
   );
 }
 
-export default function CalculatorInputs({ config, inputs, currency, update, reset }) {
+export default function CalculatorInputs({ config, inputs, update, reset }) {
   function field(definition) {
     const Field = definition.step === undefined ? MoneyEntry : NumericField;
     return (
@@ -147,7 +146,6 @@ export default function CalculatorInputs({ config, inputs, currency, update, res
         field={definition}
         value={inputs[definition.key]}
         max={fieldMax(definition, inputs)}
-        currency={currency}
         onChange={(value) => update(definition.key, value)}
       />
     );

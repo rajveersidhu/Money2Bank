@@ -1,23 +1,20 @@
-import { currencies } from './currencies.js';
-
 const numeric = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const dollarOptions = { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' };
+const dollars = new Intl.NumberFormat('en-US', { ...dollarOptions, maximumFractionDigits: 0 });
+const dollarsWithCents = new Intl.NumberFormat('en-US', {
+  ...dollarOptions, minimumFractionDigits: 2, maximumFractionDigits: 2,
+});
+const compact = new Intl.NumberFormat('en-US', {
+  ...dollarOptions, notation: 'compact', maximumFractionDigits: 1,
+});
 
-function createMoneyFormatters(currency) {
-  const options = { style: 'currency', currency };
-  const whole = new Intl.NumberFormat('en-US', { ...options, maximumFractionDigits: 0 });
-  const decimal = new Intl.NumberFormat('en-US', { ...options, minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const compact = new Intl.NumberFormat('en-US', { ...options, notation: 'compact', maximumFractionDigits: 1 });
-
-  return {
-    money: (amount, cents = false) => (cents ? decimal : whole).format(amount),
-    compact: compact.format,
-  };
-}
-
-export const currencyFormatters = Object.fromEntries(
-  Object.keys(currencies).map((currency) => [currency, createMoneyFormatters(currency)]),
-);
+export const formatMoney = (amount, cents = false) => (cents ? dollarsWithCents : dollars).format(amount);
+export const compactMoney = compact.format;
 export const formatNumber = numeric.format;
+
+export function stripDollarPrefix(text) {
+  return text.trim().replace(/^(?:(?:US|CA)?\$|USD|CAD)\s*/i, '');
+}
 
 export function formatDuration(months) {
   const years = Math.floor(months / 12);
