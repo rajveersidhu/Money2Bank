@@ -7,12 +7,13 @@ import PaymentFrequency from './PaymentFrequency.jsx';
 import { formatMoney, formatNumber, formatRate, stripDollarPrefix } from '../../utils/formatters.js';
 
 const moneyAmountPattern = /^(\d+(?:,\d+)*)(\.\d{0,2})?$/;
-const unfinishedGrouping = /^([\d,]+)(\.\d{0,2})?$/;
+const moneyDraftPattern = /^(\d+(?:,\d+)*)(\.\d*)?$/;
+const unfinishedGrouping = /^([\d,]+)(\.\d*)?$/;
 
 function formatMoneyEdit(input, inputType, previousText) {
   const text = input.value;
   const amountText = stripDollarPrefix(text);
-  const pattern = inputType?.startsWith('delete') ? unfinishedGrouping : moneyAmountPattern;
+  const pattern = inputType?.startsWith('delete') ? unfinishedGrouping : moneyDraftPattern;
   const parts = amountText.match(pattern);
   if (!parts) return { text };
 
@@ -41,19 +42,31 @@ function formatMoneyEdit(input, inputType, previousText) {
   };
 }
 
-function MoneyEntry({ field, value, max, onChange }) {
-  const id = useId();
+function useFieldDraft(formattedValue, groupMoney) {
   const inputRef = useRef(null);
   const [draft, setDraft] = useState(null);
-  const [showError, setShowError] = useState(false);
-  const isDownPayment = field.key === 'downPayment';
-  const percent = isDownPayment ? 100 * value / max : null;
-  const displayedValue = draft?.text ?? formatNumber(value);
+  const displayedValue = draft?.text ?? formattedValue;
 
   useLayoutEffect(() => {
     const input = inputRef.current;
     if (draft?.selection && document.activeElement === input) input.setSelectionRange(...draft.selection);
   }, [draft]);
+
+  function readEdit(event) {
+    const input = event.currentTarget;
+    if (!groupMoney || event.nativeEvent.isComposing) return { text: input.value };
+    return formatMoneyEdit(input, event.nativeEvent.inputType, displayedValue);
+  }
+
+  return { inputRef, draft, setDraft, displayedValue, readEdit };
+}
+
+function MoneyEntry({ field, value, max, onChange }) {
+  const id = useId();
+  const { inputRef, draft, setDraft, displayedValue, readEdit } = useFieldDraft(formatNumber(value), true);
+  const [showError, setShowError] = useState(false);
+  const isDownPayment = field.key === 'downPayment';
+  const percent = isDownPayment ? 100 * value / max : null;
 
   function applyAmount(amount) {
     setDraft(null);
@@ -78,10 +91,7 @@ function MoneyEntry({ field, value, max, onChange }) {
   const error = showError && entry?.error;
 
   function editAmount(event) {
-    const input = event.currentTarget;
-    const next = event.nativeEvent.isComposing
-      ? { text: input.value }
-      : formatMoneyEdit(input, event.nativeEvent.inputType, displayedValue);
+    const next = readEdit(event);
     setDraft(next);
     if (isDownPayment) {
       const { amount } = readAmount(next.text);
@@ -147,14 +157,14 @@ function MoneyEntry({ field, value, max, onChange }) {
 
 function NumericField({ field, value, max, onChange, dark }) {
   const id = useId();
-  const [draft, setDraft] = useState(null);
-  const [showError, setShowError] = useState(false);
   const { label, min, step, unit, sliderMax } = field;
+  const displayValue = unit === '%' ? formatRate : formatNumber;
+  const { inputRef, draft, setDraft, displayedValue, readEdit } = useFieldDraft(displayValue(value), unit === '$');
+  const [showError, setShowError] = useState(false);
   const rangeLimit = (amount) => Math.min(max, Math.max(sliderMax, Math.ceil(amount)));
   // Keep an expanded range steady while the slider is being adjusted.
   const [expandedMax, setExpandedMax] = useState(() => sliderMax === undefined ? null : rangeLimit(value));
   const upper = expandedMax === null ? max : Math.max(expandedMax, rangeLimit(value));
-  const displayValue = unit === '%' ? formatRate : formatNumber;
   const boundLabel = (amount) => unit === '$' ? formatMoney(amount, !Number.isInteger(amount)) : `${displayValue(amount)}${unit === '%' ? '%' : ''}`;
   const sliderValueLabel = (amount) => unit === 'mo' ? `${amount} ${amount === 1 ? 'month' : 'months'}` : boundLabel(amount);
 
@@ -169,11 +179,11 @@ function NumericField({ field, value, max, onChange, dark }) {
     return { number };
   }
 
-  const error = showError && draft !== null && readNumber(draft).error;
+  const error = showError && draft !== null && readNumber(draft.text).error;
 
-  function applyDraft(text, finalize = false) {
-    const { error: message, number } = readNumber(text);
-    setDraft(finalize && !message ? null : text);
+  function applyDraft(next, finalize = false) {
+    const { error: message, number } = readNumber(next.text);
+    setDraft(finalize && !message ? null : next);
     if (finalize) setShowError(Boolean(message));
     if (message) return;
     if (finalize && sliderMax !== undefined) setExpandedMax(rangeLimit(number));
@@ -187,13 +197,14 @@ function NumericField({ field, value, max, onChange, dark }) {
         <span className="numeric-box glass-control" data-liquid-control=""><GlassFinish />
           {unit === '$' && <span aria-hidden="true">$</span>}
           <input
+            ref={inputRef}
             id={id}
             type="text"
             inputMode={min < 0 ? 'text' : unit === '%' || unit === '$' ? 'decimal' : 'numeric'}
-            value={draft ?? displayValue(value)}
+            value={displayedValue}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-hint` : undefined}
-            onChange={(event) => applyDraft(event.target.value)}
+            onChange={(event) => applyDraft(readEdit(event))}
             onBlur={() => { if (draft !== null) applyDraft(draft, true); }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') event.currentTarget.blur();
