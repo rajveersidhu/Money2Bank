@@ -36,9 +36,10 @@ function formatMoneyEdit(input, inputType, previousText, wasPadded) {
   const [, whole, fraction = ''] = parts;
   const previousFraction = previousText.match(/\.\d*$/)?.[0] ?? '';
   const deletedCents = deleting && fraction !== previousFraction;
-  // Backspace after a synthetic zero deletes the cent digit it belongs to.
-  const backspacedPadding = wasPadded && inputType === 'deleteContentBackward' && text === previousText.slice(0, -1);
-  const dropDecimals = backspacedPadding || fraction === '.00' || (deletedCents && /^\.0*$/.test(fraction));
+  // Deleting a synthetic zero also clears the cent digit it belongs to.
+  const deletedPadding = wasPadded && (inputType === 'deleteContentBackward' || inputType === 'deleteContentForward') &&
+    text === previousText.slice(0, -1);
+  const dropDecimals = deletedPadding || fraction === '.00' || (deletedCents && /^\.0*$/.test(fraction));
   const paddedFraction = !deleting && /^\.[1-9]$/.test(fraction);
   const padded = paddedFraction || (wasPadded && removed < 0 && fraction === previousFraction);
   const decimals = dropDecimals ? '' : paddedFraction ? fraction + '0' : fraction;
