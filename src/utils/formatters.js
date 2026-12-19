@@ -40,9 +40,14 @@ export function formatPayoffDifference({ periods, periodsPerYear }, monthly) {
   const difference = monthly.periods * periodsPerYear - periods * monthly.periodsPerYear;
   if (difference === 0) return 'Same payoff time as monthly';
 
-  const weeks = Math.abs(difference) * 52 / (periodsPerYear * monthly.periodsPerYear);
-  const duration = weeks < 1
+  const absoluteDifference = Math.abs(difference);
+  const unitsPerYear = periodsPerYear * monthly.periodsPerYear;
+  const useMonths = absoluteDifference >= unitsPerYear;
+  const amount = absoluteDifference * (useMonths ? 12 : 52) / unitsPerYear;
+  const rounded = Math.round(amount);
+  const elapsed = useMonths ? formatDuration(rounded) : `${rounded} ${rounded === 1 ? 'week' : 'weeks'}`;
+  const duration = amount < 1
     ? 'Less than 1 week'
-    : `${Number.isInteger(weeks) ? '' : 'About '}${formatElapsed(Math.round(weeks), 52, 'week')}`;
+    : `${Number.isInteger(amount) ? '' : 'About '}${elapsed}`;
   return `${duration} ${difference > 0 ? 'sooner' : 'later'} vs. monthly`;
 }

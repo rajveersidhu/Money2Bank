@@ -301,7 +301,9 @@ test('payoff time displays monthly and biweekly periods in elapsed time', () => 
 test('payoff differences compare elapsed time across payment frequencies', () => {
   const monthly = { periods: 360, periodsPerYear: 12 };
   assert.equal(formatPayoffDifference({ periods: 777, periodsPerYear: 26 }, monthly), '6 weeks sooner vs. monthly');
-  assert.equal(formatPayoffDifference({ periods: 626, periodsPerYear: 26 }, monthly), '5 years, 48 weeks sooner vs. monthly');
+  assert.equal(formatPayoffDifference({ periods: 626, periodsPerYear: 26 }, monthly), 'About 5 years, 11 months sooner vs. monthly');
+  assert.equal(formatPayoffDifference({ periods: 754, periodsPerYear: 26 }, monthly), '1 year sooner vs. monthly');
+  assert.equal(formatPayoffDifference({ periods: 755, periodsPerYear: 26 }, monthly), '50 weeks sooner vs. monthly');
   assert.equal(formatPayoffDifference({ periods: 780, periodsPerYear: 26 }, monthly), 'Same payoff time as monthly');
   assert.equal(formatPayoffDifference({ periods: 781, periodsPerYear: 26 }, monthly), '2 weeks later vs. monthly');
   assert.equal(
