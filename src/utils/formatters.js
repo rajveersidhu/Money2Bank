@@ -1,17 +1,23 @@
-const usd = new Intl.NumberFormat('en-US', {
-  style: 'currency', currency: 'USD', maximumFractionDigits: 0,
-});
-const usdWithCents = new Intl.NumberFormat('en-US', {
-  style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2,
-});
-const numeric = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
-const compact = new Intl.NumberFormat('en-US', {
-  style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1,
-});
+import { currencies } from './currencies.js';
 
-export const formatCurrency = (amount, cents = false) => (cents ? usdWithCents : usd).format(amount);
-export const formatNumber = (amount) => numeric.format(amount);
-export const compactCurrency = (amount) => compact.format(amount);
+const numeric = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+
+function createMoneyFormatters(currency) {
+  const options = { style: 'currency', currency };
+  const whole = new Intl.NumberFormat('en-US', { ...options, maximumFractionDigits: 0 });
+  const decimal = new Intl.NumberFormat('en-US', { ...options, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const compact = new Intl.NumberFormat('en-US', { ...options, notation: 'compact', maximumFractionDigits: 1 });
+
+  return {
+    money: (amount, cents = false) => (cents ? decimal : whole).format(amount),
+    compact: compact.format,
+  };
+}
+
+export const currencyFormatters = Object.fromEntries(
+  Object.keys(currencies).map((currency) => [currency, createMoneyFormatters(currency)]),
+);
+export const formatNumber = numeric.format;
 
 export function formatDuration(months) {
   const years = Math.floor(months / 12);

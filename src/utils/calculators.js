@@ -1,4 +1,5 @@
 import { calculateInvestment, calculateLoan, calculateMortgage, calculateSavings } from './calculations.js';
+import { normalizeCurrency } from './currencies.js';
 
 const money = (key, label, min, max, step) => ({ key, label, min, max, step, unit: '$' });
 const years = (key, label, max) => ({ key, label, min: 1, max, step: 1, unit: 'yrs' });
@@ -29,7 +30,7 @@ export const calculators = {
       { ...years('oneTimePaymentYear', 'Apply at end of year', 'loanTerm'), unit: '' },
     ],
     calculate: calculateMortgage,
-    assumptions: 'Fixed-rate principal and interest in USD. Excludes taxes, insurance, HOA dues, and fees. Accelerated biweekly payments are half the monthly amount, paid 26 times a year.',
+    assumptions: 'Estimates fixed-rate principal and interest using the annual rate divided by payment frequency. Excludes taxes, insurance, HOA dues, and fees. Accelerated biweekly payments are half the monthly amount, paid 26 times a year.',
   },
   loan: {
     label: 'Loan',
@@ -43,7 +44,7 @@ export const calculators = {
       rate('interestRate', 'Interest rate', 0, 50),
     ],
     calculate: calculateLoan,
-    assumptions: 'Fixed-rate monthly payments in USD. Totals include principal and interest and exclude origination fees and other charges.',
+    assumptions: 'Fixed-rate monthly payments. Totals include principal and interest and exclude origination fees and other charges.',
   },
   investment: {
     label: 'Investment',
@@ -110,7 +111,11 @@ export function parseScenario(location) {
   try {
     const scenario = fragment ? JSON.parse(fragment) : legacy ? JSON.parse(atob(legacy)) : null;
     if (scenario && isCalculator(scenario.type)) {
-      return { type: scenario.type, data: normalizeInputs(scenario.type, scenario.data) };
+      return {
+        type: scenario.type,
+        data: normalizeInputs(scenario.type, scenario.data),
+        currency: normalizeCurrency(scenario.currency),
+      };
     }
   } catch {
     // An invalid shared scenario can still open the selected calculator.
@@ -118,9 +123,9 @@ export function parseScenario(location) {
   return null;
 }
 
-export function scenarioUrl(location, type, data) {
+export function scenarioUrl(location, type, data, currency = 'USD') {
   const url = new URL(location.origin);
   url.pathname = location.pathname;
-  url.hash = new URLSearchParams({ tool: type, scenario: JSON.stringify({ type, data }) });
+  url.hash = new URLSearchParams({ tool: type, scenario: JSON.stringify({ type, data, currency }) });
   return url.href;
 }

@@ -100,6 +100,9 @@ svg { flex: none; vertical-align: middle; }
 .breadcrumbs, .topbar-actions { display: flex; align-items: center; gap: 10px; }
 .breadcrumbs { font-size: 13px; color: var(--muted); }
 .breadcrumbs strong { color: var(--ink); font-weight: 670; }
+.currency-picker { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; color: var(--subtle); white-space: nowrap; }
+.currency-picker select { min-height: 37px; padding-inline: 8px 5px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+
 .outlined-button, .icon-button, .text-button { min-height: 37px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 8px; font-size: 13px; font-weight: 650; color: var(--ink); }
 .outlined-button, .icon-button { border: 1px solid var(--line-strong); background: var(--surface); padding: 0 12px; }
 .icon-button { width: 37px; padding: 0; color: var(--subtle); }
@@ -282,8 +285,14 @@ td:last-child { font-weight: 700; }
   .schedule-actions { margin-left: auto; }
 }
 
+@media (max-width: 520px) {
+  .breadcrumbs { display: none; }
+  .topbar-actions { width: 100%; }
+  .currency-picker { margin-right: auto; }
+}
+
 @media (max-width: 360px) {
-  .breadcrumbs > span, .breadcrumbs > svg { display: none; }
+  .currency-picker > span { display: none; }
   .navigation a { flex-direction: column; padding-block: 4px; gap: 1px; }
   .breakdown-body { gap: 10px; grid-template-columns: 105px minmax(0, 1fr); }
   .donut { width: 105px; }

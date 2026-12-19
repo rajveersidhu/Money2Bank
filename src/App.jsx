@@ -8,6 +8,7 @@ import CalculatorResults from './components/CalculatorResults.jsx';
 import CalculatorSchedule from './components/CalculatorSchedule.jsx';
 import { useLocalStorage } from './hooks/useLocalStorage.js';
 import { calculators, isCalculator, normalizeInputs, parseScenario, scenarioUrl } from './utils/calculators.js';
+import { currencies, normalizeCurrency } from './utils/currencies.js';
 
 const icons = { mortgage: House, loan: Landmark, investment: ChartNoAxesCombined, savings: PiggyBank };
 const order = ['mortgage', 'investment', 'loan', 'savings'];
@@ -41,11 +42,11 @@ function Sidebar({ active }) {
   );
 }
 
-function ShareButton({ type, inputs }) {
+function ShareButton({ type, inputs, currency }) {
   const [copiedLink, setCopiedLink] = useState('');
   const [manualLink, setManualLink] = useState('');
   const dialog = useRef(null);
-  const link = scenarioUrl(window.location, type, inputs);
+  const link = scenarioUrl(window.location, type, inputs, currency);
   const copied = copiedLink === link;
 
   async function share() {
@@ -79,6 +80,7 @@ function ShareButton({ type, inputs }) {
 
 function App() {
   const [saved, setSaved] = useLocalStorage('money2bank.scenarios.v1', {});
+  const [preferredCurrency, setPreferredCurrency] = useLocalStorage('money2bank.currency', 'USD');
   const [isDark, setDark] = useLocalStorage('darkMode', false);
   const [location, setLocation] = useState(readLocation);
   const [sharedDraft, setSharedDraft] = useState(null);
@@ -97,16 +99,22 @@ function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  const inputs = normalizeInputs(type, sharedDraft ?? scenario?.data ?? saved?.[type]);
+  const currency = normalizeCurrency(sharedDraft?.currency ?? scenario?.currency ?? preferredCurrency);
+  const inputs = normalizeInputs(type, sharedDraft?.data ?? scenario?.data ?? saved?.[type]);
   const result = config.calculate(inputs);
 
   function saveInputs(next) {
-    if (scenario) setSharedDraft(next);
+    if (scenario) setSharedDraft((previous) => ({ ...previous, data: next }));
     else setSaved((previous) => ({ ...previous, [type]: next }));
   }
 
   function update(key, value) {
     saveInputs(normalizeInputs(type, { ...inputs, [key]: value }));
+  }
+
+  function changeCurrency(nextCurrency) {
+    if (scenario) setSharedDraft((previous) => ({ ...previous, currency: nextCurrency }));
+    else setPreferredCurrency(nextCurrency);
   }
 
   function reset() {
@@ -127,10 +135,18 @@ function App() {
         <header className="topbar">
           <div className="breadcrumbs"><span>Calculators</span><ChevronRight size={14} /><strong>{config.label}</strong></div>
           <div className="topbar-actions">
+            <label className="currency-picker">
+              <span>Currency</span>
+              <select aria-label="Currency" value={currency} onChange={(event) => changeCurrency(event.target.value)}>
+                {Object.entries(currencies).map(([code, { name }]) => (
+                  <option key={code} value={code} aria-label={`${code} – ${name}`}>{code}</option>
+                ))}
+              </select>
+            </label>
             <button type="button" className="icon-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setDark(!dark)}>
               {dark ? <Sun size={18} /> : <Moon size={17} />}
             </button>
-            <ShareButton key={type} type={type} inputs={inputs} />
+            <ShareButton key={type} type={type} inputs={inputs} currency={currency} />
           </div>
         </header>
         <main id="main-content" className="main-content" tabIndex={-1}>
@@ -142,10 +158,10 @@ function App() {
             </div>
           </div>
           {scenario && <p className="shared-message">Shared scenario · Edits here stay separate from your saved inputs.</p>}
-          <CalculatorResults type={type} inputs={inputs} result={result} dark={dark} assumptions={config.assumptions}>
-            <CalculatorInputs key={`${type}-${resetCount}-${scenario?.type ?? ''}`} config={config} inputs={inputs} update={update} reset={reset} />
+          <CalculatorResults type={type} inputs={inputs} result={result} dark={dark} currency={currency} assumptions={config.assumptions}>
+            <CalculatorInputs key={`${type}-${resetCount}-${scenario?.type ?? ''}`} config={config} inputs={inputs} currency={currency} update={update} reset={reset} />
           </CalculatorResults>
-          <CalculatorSchedule key={type} type={type} rows={result.schedule} />
+          <CalculatorSchedule key={type} type={type} rows={result.schedule} currency={currency} />
           <footer className="footer">
             <span>Money2Bank</span>
             <a href={type === 'mortgage' || type === 'loan'

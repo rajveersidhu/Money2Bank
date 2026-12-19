@@ -3,6 +3,8 @@ import test from 'node:test';
 import { amortize, calculateInvestment, calculateMortgage, calculateSavings } from '../src/utils/calculations.js';
 import { calculators, normalizeInputs, parseScenario, scenarioUrl } from '../src/utils/calculators.js';
 import { scheduleCsv } from '../src/utils/exportUtils.js';
+import { currencyFormatters } from '../src/utils/formatters.js';
+import { stripCurrencyPrefix } from '../src/utils/currencies.js';
 
 function closeTo(actual, expected, difference = 0.005) {
   assert.ok(Math.abs(actual - expected) < difference, `Expected ${actual} to be within ${difference} of ${expected}`);
@@ -105,9 +107,13 @@ test('shared scenarios round-trip, legacy links open, and invalid input is bound
   const input = { ...calculators.mortgage.defaults, oneTimePayment: 6789.12, oneTimePaymentYear: 7 };
   const url = new URL(scenarioUrl(base, 'mortgage', input));
   assert.equal(url.search, '');
-  assert.deepEqual(parseScenario(url), { type: 'mortgage', data: input });
+  assert.deepEqual(parseScenario(url), { type: 'mortgage', data: input, currency: 'USD' });
   const legacy = btoa(JSON.stringify({ type: 'loan', data: { loanAmount: 9000000 } }));
-  assert.equal(parseScenario(new URL(`?calc=${legacy}`, base)).data.loanAmount, 100000);
+  const legacyScenario = parseScenario(new URL(`?calc=${legacy}`, base));
+  assert.equal(legacyScenario.data.loanAmount, 100000);
+  assert.equal(legacyScenario.currency, 'USD');
+  const oldFragment = new URLSearchParams({ scenario: JSON.stringify({ type: 'loan', data: {} }) });
+  assert.equal(parseScenario(new URL(`#${oldFragment}`, base)).currency, 'USD');
   assert.equal(parseScenario(new URL(`?calc=${legacy}#tool=savings`, base)), null);
   assert.equal(parseScenario(new URL('#scenario=malformed', base)), null);
 });
@@ -116,8 +122,9 @@ test('CSV schedule has numeric currency cells and fixed decimal precision', () =
   const csv = scheduleCsv(
     [{ key: 'year', label: 'Year' }, { key: 'payment', label: 'Payment' }],
     [{ year: 1, payment: 1234.5 }],
+    'CAD',
   );
-  assert.equal(csv, 'Year,Payment\r\n1,1234.50');
+  assert.equal(csv, 'Year,Payment (CAD)\r\n1,1234.50');
 });
 
 test('home prices above $6 million persist through calculation and share links', () => {
@@ -135,4 +142,24 @@ test('a large monthly mortgage closes the final row despite floating-point resid
   const result = amortize({ principal: 1000000000, annualRate: 6.5, years: 30 });
   assert.equal(result.periods, 360);
   checkLoanTotals(result);
+});
+
+test('scenarios preserve the selected currency and keep their input amounts', () => {
+  const base = new URL('https://example.test/calculators');
+  const data = calculators.savings.defaults;
+  for (const currency of ['USD', 'CAD', 'MXN']) {
+    const url = new URL(scenarioUrl(base, 'savings', data, currency));
+    assert.deepEqual(parseScenario(url), { type: 'savings', data, currency });
+  }
+  const unknown = new URL(scenarioUrl(base, 'savings', data, 'XXX'));
+  assert.equal(parseScenario(unknown).currency, 'USD');
+});
+
+test('currency formats distinguish dollars and pesos and support pasted amounts', () => {
+  assert.equal(currencyFormatters.USD.money(1234.5, true), '$1,234.50');
+  assert.equal(currencyFormatters.CAD.money(1234.5, true), 'CA$1,234.50');
+  assert.equal(currencyFormatters.MXN.money(1234.5, true), 'MX$1,234.50');
+  assert.equal(stripCurrencyPrefix(' CAD 1,234.50 ', 'CAD'), '1,234.50');
+  assert.equal(stripCurrencyPrefix('MX$1,234.50', 'MXN'), '1,234.50');
+  assert.equal(stripCurrencyPrefix('CA$1,234.50', 'MXN'), 'CA$1,234.50');
 });

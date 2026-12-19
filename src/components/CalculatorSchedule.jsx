@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CalendarDays, ChevronDown, Download, Printer } from 'lucide-react';
 import { downloadSchedule } from '../utils/exportUtils.js';
-import { formatCurrency } from '../utils/formatters.js';
+import { currencyFormatters } from '../utils/formatters.js';
 
 const debtColumns = [
   { key: 'year', label: 'Year' },
@@ -11,7 +11,8 @@ const debtColumns = [
   { key: 'balance', label: 'Remaining balance' },
 ];
 
-export default function CalculatorSchedule({ type, rows }) {
+export default function CalculatorSchedule({ type, rows, currency }) {
+  const { money } = currencyFormatters[currency];
   const [expanded, setExpanded] = useState(false);
   const isDebt = type === 'mortgage' || type === 'loan';
   const columns = isDebt ? debtColumns : [
@@ -34,7 +35,7 @@ export default function CalculatorSchedule({ type, rows }) {
         </div>
         <div className="schedule-actions">
           <button className="outlined-button print-button" type="button" aria-label="Print calculation" onClick={() => window.print()}><Printer size={16} /></button>
-          <button className="outlined-button" type="button" disabled={!rows.length} onClick={() => downloadSchedule(type, columns, rows)}><Download size={15} /> Export CSV</button>
+          <button className="outlined-button" type="button" disabled={!rows.length} onClick={() => downloadSchedule(type, columns, rows, currency)}><Download size={15} /> Export CSV</button>
         </div>
       </div>
       {rows.length ? (
@@ -45,7 +46,7 @@ export default function CalculatorSchedule({ type, rows }) {
               {rows.map((row, index) => (
                 <tr key={row.year} className={!expanded && index >= 5 ? 'print-only-row' : undefined}>
                   <th scope="row">Year {row.year}</th>
-                  {columns.slice(1).map(({ key }) => <td key={key}>{formatCurrency(row[key], true)}</td>)}
+                  {columns.slice(1).map(({ key }) => <td key={key}>{money(row[key], true)}</td>)}
                 </tr>
               ))}
             </tbody>

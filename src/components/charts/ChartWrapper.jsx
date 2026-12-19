@@ -2,11 +2,12 @@ import {
   Chart as ChartJS, LinearScale, PointElement, LineElement, Tooltip, Filler,
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
-import { compactCurrency, formatCurrency } from '../../utils/formatters.js';
+import { currencyFormatters } from '../../utils/formatters.js';
 
 ChartJS.register(LinearScale, PointElement, LineElement, Tooltip, Filler);
 
-export default function ChartWrapper({ series, dark, label }) {
+export default function ChartWrapper({ series, dark, currency, label }) {
+  const { compact, money } = currencyFormatters[currency];
   const colors = {
     line: dark ? '#8bd6a9' : '#257a55',
     secondary: dark ? '#aebfb3' : '#677b70',
@@ -44,13 +45,13 @@ export default function ChartWrapper({ series, dark, label }) {
           interaction: { mode: 'nearest', axis: 'x', intersect: false },
           scales: {
             x: { ...scale, type: 'linear', min: 0, ticks: { ...scale.ticks, callback: (value) => `Yr ${value}` } },
-            y: { ...scale, beginAtZero: true, ticks: { ...scale.ticks, callback: compactCurrency } },
+            y: { ...scale, beginAtZero: true, ticks: { ...scale.ticks, callback: compact } },
           },
           plugins: {
             tooltip: {
               callbacks: {
                 title: ([point]) => point.label === '0' ? 'Start' : `Year ${Number(point.parsed.x.toFixed(2))}`,
-                label: ({ dataset, parsed }) => `${dataset.label}: ${formatCurrency(parsed.y, true)}`,
+                label: ({ dataset, parsed }) => `${dataset.label}: ${money(parsed.y, true)}`,
               },
             },
           },
