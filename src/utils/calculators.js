@@ -7,6 +7,12 @@ const rate = (key, label, min, max, sliderMax, step = 0.1) => ({ key, label, min
 // Leave room for lifetime interest at the longest term and highest supported mortgage rate.
 const maxCurrencyAmount = 5_000_000_000_000;
 
+export const mortgageFrequencies = [
+  ['monthly', 'Monthly'],
+  ['standardBiweekly', 'Biweekly'],
+  ['biweekly', 'Accelerated biweekly'],
+];
+
 export const calculators = {
   mortgage: {
     label: 'Mortgage',
@@ -113,7 +119,7 @@ export function normalizeInputs(type, raw) {
       inputs[field.key] = Math.min(max, inputs[field.key]);
     }
   }
-  if (type === 'mortgage' && ['biweekly', 'standardBiweekly'].includes(raw?.paymentFrequency)) {
+  if (type === 'mortgage' && mortgageFrequencies.some(([frequency]) => frequency === raw?.paymentFrequency)) {
     inputs.paymentFrequency = raw.paymentFrequency;
   }
   if (choice?.options.some(([value]) => value === raw?.[choice.key])) inputs[choice.key] = raw[choice.key];

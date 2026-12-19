@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
-import { fieldMax } from '../../utils/calculators.js';
+import { fieldMax, mortgageFrequencies } from '../../utils/calculators.js';
 import { formatMoney, formatNumber, formatRate, stripDollarPrefix } from '../../utils/formatters.js';
 
 function MoneyEntry({ field, value, max, onChange }) {
@@ -181,11 +181,7 @@ export default function CalculatorInputs({ config, inputs, update, reset }) {
           <fieldset className="frequency">
             <legend>Payment frequency</legend>
             <div className="segmented">
-              {[
-                ['monthly', 'Monthly'],
-                ['standardBiweekly', 'Biweekly'],
-                ['biweekly', 'Accelerated biweekly'],
-              ].map(([value, label]) => (
+              {mortgageFrequencies.map(([value, label]) => (
                 <label key={value}>
                   <input
                     type="radio"

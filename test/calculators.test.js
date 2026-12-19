@@ -3,7 +3,7 @@ import test from 'node:test';
 import { amortize, calculateInvestment, calculateLoan, calculateMortgage, calculateSavings } from '../src/utils/calculations.js';
 import { calculators, normalizeInputs, parseScenario, scenarioUrl } from '../src/utils/calculators.js';
 import { scheduleCsv } from '../src/utils/exportUtils.js';
-import { compactMoney, formatMoney, stripDollarPrefix } from '../src/utils/formatters.js';
+import { compactMoney, formatMoney, formatPayoffTime, stripDollarPrefix } from '../src/utils/formatters.js';
 
 function closeTo(actual, expected, difference = 0.005) {
   assert.ok(Math.abs(actual - expected) < difference, `Expected ${actual} to be within ${difference} of ${expected}`);
@@ -290,4 +290,10 @@ test('saved loan terms in years migrate to months and updated scenarios round-tr
   assert.equal(updated.loanMonths, 18);
   assert.deepEqual(parseScenario(new URL(scenarioUrl(base, 'loan', updated))), { type: 'loan', data: updated });
   assert.equal(normalizeInputs('mortgage', { paymentFrequency: 'standardBiweekly' }).paymentFrequency, 'standardBiweekly');
+});
+
+test('payoff time displays monthly and biweekly periods in elapsed time', () => {
+  assert.equal(formatPayoffTime(18, 12), '1 year, 6 months');
+  assert.equal(formatPayoffTime(28, 26), '1 year, 4 weeks');
+  assert.equal(formatPayoffTime(0, 26), 'Paid off');
 });

@@ -220,6 +220,17 @@ h1 { font-size: clamp(29px, 3.05vw, 45px); line-height: 1.1; letter-spacing: -.0
 .chart-legend { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .chart-legend li { font-size: 11px; color: var(--muted); }
 
+.comparison { margin-top: 20px; overflow: hidden; }
+.comparison-heading { display: flex; align-items: center; gap: 9px; padding: 18px 21px; }
+.comparison table { min-width: 0; table-layout: fixed; }
+.comparison th, .comparison td { vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+.comparison tbody td { font-weight: 680; }
+.comparison-amount { white-space: nowrap; }
+.comparison [data-selected='true'] { background: var(--accent-soft); }
+.comparison thead [data-selected='true'] { color: var(--accent); }
+.comparison td small, .comparison th small { display: block; margin-top: 3px; font-size: 11px; font-weight: 500; color: var(--subtle); }
+.comparison-note { padding: 12px 21px; border-top: 1px solid var(--line); font-size: 12px; color: var(--subtle); }
+
 .schedule { margin-top: 20px; overflow: hidden; }
 .schedule-heading { padding: 18px 21px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .schedule-title, .schedule-actions { display: flex; align-items: center; gap: 9px; }
@@ -281,7 +292,13 @@ td:last-child { font-weight: 700; }
   .inputs, .visualization, .result-banner { padding-inline: 17px; }
   .result-details { gap: 12px; }
   .result-value { font-size: clamp(32px, 8vw, 46px); }
-  .schedule { margin-top: 15px; }
+  .comparison, .schedule { margin-top: 15px; }
+  .comparison-heading, .comparison-note { padding: 14px 15px; }
+  .comparison table { table-layout: auto; font-size: 11px; }
+  .comparison th, .comparison td { padding: 9px 4px; }
+  .comparison th:first-child { padding-left: 8px; }
+  .comparison th:last-child, .comparison td:last-child { padding-right: 8px; }
+  .comparison td small, .comparison th small { font-size: 10px; }
   .schedule-heading { align-items: flex-start; flex-wrap: wrap; padding: 15px; }
   .schedule-actions { margin-left: auto; }
 }
@@ -304,6 +321,7 @@ td:last-child { font-weight: 700; }
   .result-label, .result-detail, .result-metrics dt { color: var(--subtle); }
   .result-metrics { border-color: var(--line); }
   .card, .result-banner { box-shadow: none; }
+  .comparison { break-inside: avoid; }
   .table-scroll { overflow: visible; }
   table { min-width: 0; }
   tr { break-inside: avoid; }

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import CalculatorInputs from './components/ui/CalculatorInputs.jsx';
 import CalculatorResults from './components/CalculatorResults.jsx';
+import MortgageComparison from './components/MortgageComparison.jsx';
 import CalculatorSchedule from './components/CalculatorSchedule.jsx';
 import { useLocalStorage } from './hooks/useLocalStorage.js';
 import { calculators, isCalculator, normalizeInputs, parseScenario, scenarioUrl } from './utils/calculators.js';
@@ -145,6 +146,7 @@ function App() {
           <CalculatorResults type={type} inputs={inputs} result={result} dark={dark} assumptions={config.assumptions}>
             <CalculatorInputs key={`${type}-${resetCount}-${scenario?.type ?? ''}`} config={config} inputs={inputs} update={update} reset={reset} />
           </CalculatorResults>
+          {type === 'mortgage' && <MortgageComparison inputs={inputs} currentResult={result} />}
           <CalculatorSchedule key={type} type={type} rows={result.schedule} periodsPerYear={result.periodsPerYear} />
           <footer className="footer">
             <span>Money2Bank</span>

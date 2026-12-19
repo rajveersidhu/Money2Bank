@@ -1,6 +1,6 @@
 import { createElement, lazy, Suspense } from 'react';
 import { ArrowDownRight, ArrowUpRight, CircleDollarSign, Info, Target } from 'lucide-react';
-import { compactMoney, formatMoney, formatDuration } from '../utils/formatters.js';
+import { compactMoney, formatMoney, formatDuration, formatPayoffTime } from '../utils/formatters.js';
 
 const Chart = lazy(() => import('./charts/ChartWrapper.jsx'));
 
@@ -92,7 +92,7 @@ export default function CalculatorResults({ type, inputs, result, dark, assumpti
   let banner;
 
   if (isDebt) {
-    const payoff = biweekly ? `${result.periods} payments` : formatDuration(result.periods);
+    const payoff = formatPayoffTime(result.periods, result.periodsPerYear);
     const interval = inputs.paymentFrequency === 'biweekly' ? 'accelerated biweekly' : biweekly ? 'biweekly' : 'monthly';
     banner = {
       label: `Estimated ${interval} payment`,

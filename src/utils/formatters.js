@@ -18,11 +18,20 @@ export function stripDollarPrefix(text) {
   return text.trim().replace(/^(?:(?:US|CA)?\$|USD|CAD)\s*/i, '');
 }
 
-export function formatDuration(months) {
-  const years = Math.floor(months / 12);
-  const remainder = months % 12;
+function formatElapsed(periods, periodsPerYear, unit) {
+  const years = Math.floor(periods / periodsPerYear);
+  const remaining = periods % periodsPerYear;
   const parts = [];
   if (years) parts.push(`${years} ${years === 1 ? 'year' : 'years'}`);
-  if (remainder) parts.push(`${remainder} ${remainder === 1 ? 'month' : 'months'}`);
-  return parts.join(', ') || '0 months';
+  if (remaining) parts.push(`${remaining} ${unit}${remaining === 1 ? '' : 's'}`);
+  return parts.join(', ') || `0 ${unit}s`;
+}
+
+export function formatDuration(months) {
+  return formatElapsed(months, 12, 'month');
+}
+
+export function formatPayoffTime(periods, periodsPerYear) {
+  if (periods === 0) return 'Paid off';
+  return periodsPerYear === 26 ? formatElapsed(periods * 2, 52, 'week') : formatDuration(periods);
 }
