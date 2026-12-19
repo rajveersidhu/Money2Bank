@@ -293,6 +293,7 @@ td:last-child { font-weight: 700; }
 
 @media (max-width: 360px) {
   .currency-picker > span { display: none; }
+  .topbar-actions { gap: 6px; }
   .navigation a { flex-direction: column; padding-block: 4px; gap: 1px; }
   .breakdown-body { gap: 10px; grid-template-columns: 105px minmax(0, 1fr); }
   .donut { width: 105px; }

@@ -7,7 +7,7 @@ Money2Bank is a browser-based suite for exploring mortgage payments, fixed-rate 
 - **Loan** shows the estimated monthly payment, remaining balance, and yearly amortization schedule.
 - **Savings** estimates when a starting balance and regular deposits could reach a goal, up to a 50-year horizon.
 
-Choose USD, CAD, or MXN for any calculator. Changing the currency keeps the amounts you entered and updates their denomination. Shared scenarios and CSV exports include the selected currency.
+Choose a currency for any calculator. Changing the currency keeps the amounts you entered and updates their denomination. Shared scenarios and CSV exports include the selected currency.
 
 Use the schedule to inspect or export the year-by-year figures as CSV, or print a calculation. Each calculator remembers its inputs in the current browser. Share creates a link with the current inputs, and opening that link leaves the recipient's saved inputs intact.
 

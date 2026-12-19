@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { fieldMax } from '../../utils/calculators.js';
 import { currencyFormatters, formatNumber } from '../../utils/formatters.js';
-import { stripCurrencyPrefix } from '../../utils/currencies.js';
+import { currencies, stripCurrencyPrefix } from '../../utils/currencies.js';
 
 function MoneyEntry({ field, value, max, currency, onChange }) {
   const id = useId();
@@ -38,7 +38,7 @@ function MoneyEntry({ field, value, max, currency, onChange }) {
         {isDownPayment && <span className="down-payment-percent">{formatNumber(percent)}% of home price</span>}
       </div>
       <span className="numeric-box">
-        <span aria-hidden="true">{currency}</span>
+        <span aria-hidden="true">{currencies[currency].symbol}</span>
         <input
           id={id}
           type="text"
@@ -63,7 +63,7 @@ function MoneyEntry({ field, value, max, currency, onChange }) {
       </span>
       {error
         ? <p id={`${id}-hint`} className="money-error" role="alert">{error} The estimate uses the last valid amount.</p>
-        : !isDownPayment && <p id={`${id}-hint`} className="money-hint">Type or paste the price in {currency}, then press Enter or leave the field to update.</p>}
+        : !isDownPayment && <p id={`${id}-hint`} className="money-hint">Type or paste the price, then press Enter or leave the field to update.</p>}
       {isDownPayment && (
         <div className="down-payment-presets" role="group" aria-label="Set down payment as a percentage of the home price">
           {[5, 10, 20].map((preset) => {
@@ -105,7 +105,7 @@ function NumericField({ field, value, max, currency, onChange }) {
       <div className="field-top">
         <label htmlFor={id}>{label}</label>
         <span className="numeric-box">
-          {unit === '$' && <span aria-hidden="true">{currency}</span>}
+          {unit === '$' && <span aria-hidden="true">{currencies[currency].symbol}</span>}
           <input
             id={id}
             type="text"

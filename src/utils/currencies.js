@@ -1,11 +1,14 @@
 export const currencies = {
   USD: { name: 'US dollar', symbol: '$' },
   CAD: { name: 'Canadian dollar', symbol: 'CA$' },
-  MXN: { name: 'Mexican peso', symbol: 'MX$' },
 };
 
+export function isSupportedCurrency(value) {
+  return typeof value === 'string' && Object.hasOwn(currencies, value);
+}
+
 export function normalizeCurrency(value) {
-  return typeof value === 'string' && Object.hasOwn(currencies, value) ? value : 'USD';
+  return isSupportedCurrency(value) ? value : 'USD';
 }
 
 export function stripCurrencyPrefix(text, currency) {

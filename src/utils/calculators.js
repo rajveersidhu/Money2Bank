@@ -1,5 +1,5 @@
 import { calculateInvestment, calculateLoan, calculateMortgage, calculateSavings } from './calculations.js';
-import { normalizeCurrency } from './currencies.js';
+import { isSupportedCurrency, normalizeCurrency } from './currencies.js';
 
 const money = (key, label, min, max, step) => ({ key, label, min, max, step, unit: '$' });
 const years = (key, label, max) => ({ key, label, min: 1, max, step: 1, unit: 'yrs' });
@@ -111,6 +111,8 @@ export function parseScenario(location) {
   try {
     const scenario = fragment ? JSON.parse(fragment) : legacy ? JSON.parse(atob(legacy)) : null;
     if (scenario && isCalculator(scenario.type)) {
+      if (scenario.currency != null && !isSupportedCurrency(scenario.currency)) return null;
+
       return {
         type: scenario.type,
         data: normalizeInputs(scenario.type, scenario.data),

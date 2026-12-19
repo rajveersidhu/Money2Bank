@@ -147,19 +147,18 @@ test('a large monthly mortgage closes the final row despite floating-point resid
 test('scenarios preserve the selected currency and keep their input amounts', () => {
   const base = new URL('https://example.test/calculators');
   const data = calculators.savings.defaults;
-  for (const currency of ['USD', 'CAD', 'MXN']) {
+  for (const currency of ['USD', 'CAD']) {
     const url = new URL(scenarioUrl(base, 'savings', data, currency));
     assert.deepEqual(parseScenario(url), { type: 'savings', data, currency });
   }
-  const unknown = new URL(scenarioUrl(base, 'savings', data, 'XXX'));
-  assert.equal(parseScenario(unknown).currency, 'USD');
+  const unsupported = new URL(scenarioUrl(base, 'savings', data, 'MXN'));
+  assert.equal(parseScenario(unsupported), null);
 });
 
-test('currency formats distinguish dollars and pesos and support pasted amounts', () => {
+test('currency formats distinguish the two dollar currencies and support pasted amounts', () => {
   assert.equal(currencyFormatters.USD.money(1234.5, true), '$1,234.50');
   assert.equal(currencyFormatters.CAD.money(1234.5, true), 'CA$1,234.50');
-  assert.equal(currencyFormatters.MXN.money(1234.5, true), 'MX$1,234.50');
   assert.equal(stripCurrencyPrefix(' CAD 1,234.50 ', 'CAD'), '1,234.50');
-  assert.equal(stripCurrencyPrefix('MX$1,234.50', 'MXN'), '1,234.50');
-  assert.equal(stripCurrencyPrefix('CA$1,234.50', 'MXN'), 'CA$1,234.50');
+  assert.equal(stripCurrencyPrefix('CA$1,234.50', 'CAD'), '1,234.50');
+  assert.equal(stripCurrencyPrefix('CA$1,234.50', 'USD'), 'CA$1,234.50');
 });

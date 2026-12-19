@@ -139,7 +139,7 @@ function App() {
               <span>Currency</span>
               <select aria-label="Currency" value={currency} onChange={(event) => changeCurrency(event.target.value)}>
                 {Object.entries(currencies).map(([code, { name }]) => (
-                  <option key={code} value={code} aria-label={`${code} – ${name}`}>{code}</option>
+                  <option key={code} value={code}>{name}</option>
                 ))}
               </select>
             </label>
