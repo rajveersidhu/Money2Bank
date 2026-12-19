@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
-import { fieldMax, mortgageFrequencies } from '../../utils/calculators.js';
+import { fieldMax } from '../../utils/calculators.js';
+import PaymentFrequency from './PaymentFrequency.jsx';
 import { formatMoney, formatNumber, formatRate, stripDollarPrefix } from '../../utils/formatters.js';
 
 function MoneyEntry({ field, value, max, onChange }) {
@@ -178,23 +179,7 @@ export default function CalculatorInputs({ config, inputs, update, reset }) {
       )}
       {config.extraFields && (
         <>
-          <fieldset className="frequency">
-            <legend>Payment frequency</legend>
-            <div className="segmented">
-              {mortgageFrequencies.map(([value, label]) => (
-                <label key={value}>
-                  <input
-                    type="radio"
-                    name="frequency"
-                    value={value}
-                    checked={inputs.paymentFrequency === value}
-                    onChange={() => update('paymentFrequency', value)}
-                  />
-                  <span>{label}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <PaymentFrequency value={inputs.paymentFrequency} onChange={(value) => update('paymentFrequency', value)} />
           <details className="advanced">
             <summary><SlidersHorizontal size={16} /> Extra payment options <ChevronDown size={16} className="disclosure-icon" /></summary>
             <div className="advanced-fields">
