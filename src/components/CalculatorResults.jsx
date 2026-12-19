@@ -38,10 +38,13 @@ function MortgageBreakdown({ result, biweekly }) {
           <div><dt><i /> Interest <small>{result.totalPaid ? 100 - percent : 0}%</small></dt><dd>{formatCurrency(result.totalInterest, true)}</dd></div>
         </dl>
       </div>
-      {result.periodsSaved > 0 && (
+      {(result.interestSaved >= 0.005 || result.periodsSaved > 0) && (
         <p className="result-note">
           <ArrowDownRight size={17} />
-          Extra payments save {formatCurrency(result.interestSaved, true)} in interest and shorten repayment by {result.periodsSaved} {biweekly ? 'biweekly' : 'monthly'} {result.periodsSaved === 1 ? 'payment' : 'payments'}.
+          <span>
+            Extra payments save {formatCurrency(result.interestSaved, true)} in interest
+            {result.periodsSaved > 0 && ` and shorten repayment by ${result.periodsSaved} ${biweekly ? 'biweekly' : 'monthly'} ${result.periodsSaved === 1 ? 'payment' : 'payments'}`}.
+          </span>
         </p>
       )}
     </section>

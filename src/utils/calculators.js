@@ -4,6 +4,9 @@ const money = (key, label, min, max, step) => ({ key, label, min, max, step, uni
 const years = (key, label, max) => ({ key, label, min: 1, max, step: 1, unit: 'yrs' });
 const rate = (key, label, min, max) => ({ key, label, min, max, step: 0.1, unit: '%' });
 
+// Keep amount inputs within JavaScript's safe integer range when expressed in cents.
+const maxCurrencyAmount = Number.MAX_SAFE_INTEGER / 100;
+
 export const calculators = {
   mortgage: {
     label: 'Mortgage',
@@ -15,8 +18,8 @@ export const calculators = {
       paymentFrequency: 'monthly', extraPayment: 0, oneTimePayment: 0, oneTimePaymentYear: 1,
     },
     fields: [
-      money('homePrice', 'Home price', 150000, 6000000, 1000),
-      money('downPayment', 'Down payment', 0, 'homePrice', 1000),
+      money('homePrice', 'Home price', 0.01, maxCurrencyAmount),
+      money('downPayment', 'Down payment', 0, 'homePrice'),
       years('loanTerm', 'Loan term', 50),
       rate('interestRate', 'Interest rate', 0, 25),
     ],

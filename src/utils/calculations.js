@@ -14,6 +14,7 @@ export function amortize({
   const monthly = fixedPayment(principal, annualRate / 1200, years * monthsPerYear);
   const payment = frequency === 'biweekly' ? monthly / 2 : monthly;
   const periodRate = annualRate / 100 / periodsPerYear;
+  const maxPeriods = years * periodsPerYear;
   const schedule = [];
   let balance = principal;
   let periods = 0;
@@ -21,12 +22,13 @@ export function amortize({
   let yearPrincipal = 0;
   let yearInterest = 0;
 
-  while (balance > 0 && periods < years * periodsPerYear) {
+  while (balance > 0 && periods < maxPeriods) {
     periods++;
     const interest = balance * periodRate;
     const lump = periods === lumpYear * periodsPerYear ? lumpSum : 0;
     const payable = payment + extra + lump - interest;
-    const principalPaid = balance - payable <= tolerance ? balance : payable;
+    // Settle any floating-point residue in the final scheduled payment.
+    const principalPaid = periods === maxPeriods || balance - payable <= tolerance ? balance : payable;
     balance -= principalPaid;
     totalInterest += interest;
     yearInterest += interest;

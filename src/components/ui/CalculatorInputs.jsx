@@ -1,7 +1,88 @@
 import { useId, useState } from 'react';
 import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { fieldMax } from '../../utils/calculators.js';
-import { formatNumber } from '../../utils/formatters.js';
+import { formatCurrency, formatNumber } from '../../utils/formatters.js';
+
+function MoneyEntry({ field, value, max, onChange }) {
+  const id = useId();
+  const [draft, setDraft] = useState(null);
+  const [error, setError] = useState('');
+  const isDownPayment = field.key === 'downPayment';
+  const percent = isDownPayment ? 100 * value / max : null;
+
+  function applyAmount(amount) {
+    setDraft(null);
+    setError('');
+    onChange(amount);
+  }
+
+  function commit(text) {
+    const trimmed = text.trim().replace(/^\$\s*/, '');
+    const amount = Number(trimmed.replaceAll(',', ''));
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{0,2})?$/.test(trimmed) || !Number.isFinite(amount)) {
+      setError('Enter a dollar amount with up to two decimal places.');
+    } else if (amount < field.min) {
+      setError('Enter a home price greater than zero.');
+    } else if (amount > max) {
+      setError(isDownPayment ? 'Down payment must be at or below the home price.' : `Enter ${formatCurrency(max, true)} or less.`);
+    } else {
+      applyAmount(amount);
+    }
+  }
+
+  return (
+    <div className="money-entry">
+      <div className="field-top">
+        <label htmlFor={id}>{field.label}</label>
+        {isDownPayment && <span className="down-payment-percent">{formatNumber(percent)}% of home price</span>}
+      </div>
+      <span className="numeric-box">
+        <span aria-hidden="true">$</span>
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          enterKeyHint="done"
+          value={draft ?? formatNumber(value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error || !isDownPayment ? `${id}-hint` : undefined}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setError('');
+          }}
+          onBlur={() => { if (draft !== null) commit(draft); }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+            if (event.key === 'Escape') {
+              setDraft(null);
+              setError('');
+            }
+          }}
+        />
+      </span>
+      {error
+        ? <p id={`${id}-hint`} className="money-error" role="alert">{error} The estimate uses the last valid amount.</p>
+        : !isDownPayment && <p id={`${id}-hint`} className="money-hint">Type or paste the price in USD, then press Enter or leave the field to update.</p>}
+      {isDownPayment && (
+        <div className="down-payment-presets" role="group" aria-label="Set down payment as a percentage of the home price">
+          {[5, 10, 20].map((preset) => {
+            const amount = Number((max * preset / 100).toFixed(2));
+            return (
+              <button
+                key={preset}
+                type="button"
+                className="outlined-button"
+                aria-label={`${preset}% down payment`}
+                aria-pressed={formatNumber(percent) === String(preset)}
+                onClick={() => applyAmount(amount)}
+              >{preset}%</button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function NumericField({ field, value, max, onChange }) {
   const id = useId();
@@ -57,15 +138,18 @@ function NumericField({ field, value, max, onChange }) {
 }
 
 export default function CalculatorInputs({ config, inputs, update, reset }) {
-  const field = (definition) => (
-    <NumericField
-      key={definition.key}
-      field={definition}
-      value={inputs[definition.key]}
-      max={fieldMax(definition, inputs)}
-      onChange={(value) => update(definition.key, value)}
-    />
-  );
+  function field(definition) {
+    const Field = definition.step === undefined ? MoneyEntry : NumericField;
+    return (
+      <Field
+        key={definition.key}
+        field={definition}
+        value={inputs[definition.key]}
+        max={fieldMax(definition, inputs)}
+        onChange={(value) => update(definition.key, value)}
+      />
+    );
+  }
 
   return (
     <section className="card inputs" aria-labelledby="input-title">

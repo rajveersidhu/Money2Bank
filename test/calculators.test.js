@@ -119,3 +119,20 @@ test('CSV schedule has numeric currency cells and fixed decimal precision', () =
   );
   assert.equal(csv, 'Year,Payment\r\n1,1234.50');
 });
+
+test('home prices above $6 million persist through calculation and share links', () => {
+  const inputs = normalizeInputs('mortgage', { ...calculators.mortgage.defaults, homePrice: 12500000.25, downPayment: 2500000.05 });
+  assert.equal(inputs.homePrice, 12500000.25);
+  assert.equal(inputs.downPayment, 2500000.05);
+  const result = calculateMortgage(inputs);
+  closeTo(result.principal, 10000000.20);
+  checkLoanTotals(result);
+  const url = new URL(scenarioUrl(new URL('https://example.test/'), 'mortgage', inputs));
+  assert.deepEqual(parseScenario(url)?.data, inputs);
+});
+
+test('a large monthly mortgage closes the final row despite floating-point residue', () => {
+  const result = amortize({ principal: 1000000000, annualRate: 6.5, years: 30 });
+  assert.equal(result.periods, 360);
+  checkLoanTotals(result);
+});
