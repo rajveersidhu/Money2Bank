@@ -90,6 +90,7 @@ function MoneyEntry({ field, value, max, onChange }) {
 function NumericField({ field, value, max, onChange, dark }) {
   const id = useId();
   const [draft, setDraft] = useState(null);
+  const [error, setError] = useState('');
   const { label, min, step, unit, sliderMax } = field;
   const rangeLimit = (amount) => Math.min(max, Math.max(sliderMax, Math.ceil(amount)));
   // Keep an expanded range steady while the slider is being adjusted.
@@ -100,12 +101,22 @@ function NumericField({ field, value, max, onChange, dark }) {
   const sliderValueLabel = (amount) => unit === 'mo' ? `${amount} ${amount === 1 ? 'month' : 'months'}` : boundLabel(amount);
 
   function applyDraft(text, finalize = false) {
-    setDraft(finalize ? null : text);
     const cleaned = (unit === '$' ? stripDollarPrefix(text) : text.trim()).replaceAll(',', '');
     const number = Number(cleaned);
-    if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(cleaned) || !Number.isFinite(number)) return;
+    let message = '';
+    if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(cleaned) || !Number.isFinite(number)) {
+      message = 'Enter a number.';
+    } else if (number < min) {
+      message = `Enter ${boundLabel(min)} or more.`;
+    } else if (number > max) {
+      message = `Enter ${boundLabel(max)} or less.`;
+    }
+
+    setDraft(finalize && !message ? null : text);
+    setError(finalize ? message : '');
+    if (message) return;
     if (finalize && sliderMax !== undefined) setExpandedMax(rangeLimit(number));
-    if (finalize || (number >= min && number <= max)) onChange(number);
+    onChange(number);
   }
 
   return (
@@ -119,13 +130,22 @@ function NumericField({ field, value, max, onChange, dark }) {
             type="text"
             inputMode={min < 0 ? 'text' : unit === '%' || unit === '$' ? 'decimal' : 'numeric'}
             value={draft ?? displayValue(value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-hint` : undefined}
             onChange={(event) => applyDraft(event.target.value)}
             onBlur={() => { if (draft !== null) applyDraft(draft, true); }}
-            onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+              if (event.key === 'Escape') {
+                setDraft(null);
+                setError('');
+              }
+            }}
           />
           {unit && unit !== '$' && <span aria-hidden="true">{unit}</span>}
         </span>
       </div>
+      {error && <p id={`${id}-hint`} className="money-error" role="alert">{error} The estimate uses the last valid value.</p>}
       <CalculatorSlider
         label={`Adjust ${label.toLowerCase()}`}
         formatValue={sliderValueLabel}
@@ -134,7 +154,11 @@ function NumericField({ field, value, max, onChange, dark }) {
         step={step}
         value={value}
         dark={dark}
-        onChange={onChange}
+        onChange={(amount) => {
+          setDraft(null);
+          setError('');
+          onChange(amount);
+        }}
       />
       <div className="range-bounds" aria-hidden="true">
         <span>{boundLabel(min)}</span><span>{boundLabel(upper)}</span>
