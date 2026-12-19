@@ -1,3 +1,4 @@
+import { GlassSurface } from './ui/GlassSurface.jsx';
 import { createElement, lazy, Suspense } from 'react';
 import { ArrowDownRight, ArrowUpRight, CircleDollarSign, Info, Target } from 'lucide-react';
 import { compactMoney, formatMoney, formatDuration, formatPayoffTime } from '../utils/formatters.js';
@@ -6,7 +7,7 @@ const Chart = lazy(() => import('./charts/ChartWrapper.jsx'));
 
 function ResultBanner({ label, value, detail, metrics, icon }) {
   return (
-    <section className="result-banner" aria-labelledby="result-label" aria-live="polite" aria-atomic="true">
+    <GlassSurface className="result-banner" aria-labelledby="result-label" aria-live="polite" aria-atomic="true">
       <div className="result-top">
         <span id="result-label" className="result-label">{label}</span>
         {createElement(icon, { className: 'result-icon', size: 20, 'aria-hidden': true })}
@@ -18,7 +19,7 @@ function ResultBanner({ label, value, detail, metrics, icon }) {
           <div key={name}><dt>{name}</dt><dd>{amount}</dd></div>
         ))}
       </dl>
-    </section>
+    </GlassSurface>
   );
 }
 
@@ -26,7 +27,7 @@ function MortgageBreakdown({ result, biweekly }) {
   const principalShare = result.totalPaid ? (100 * result.principal / result.totalPaid) : 0;
   const percent = Math.round(principalShare);
   return (
-    <section className="card visualization" aria-labelledby="breakdown-title">
+    <GlassSurface className="card visualization" aria-labelledby="breakdown-title">
       <h2 id="breakdown-title">Payment breakdown</h2>
       <p>Where your money goes over the life of the loan.</p>
       <div className="breakdown-body">
@@ -47,7 +48,7 @@ function MortgageBreakdown({ result, biweekly }) {
           </span>
         </p>
       )}
-    </section>
+    </GlassSurface>
   );
 }
 
@@ -73,13 +74,13 @@ function BalanceChart({ type, result, inputs, dark }) {
   }
 
   return (
-    <section className="card visualization">
+    <GlassSurface className="card visualization">
       <h2>{title}</h2>
       <p>{isLoan ? 'Your estimated balance at the end of each year.' : 'See how your balance changes across the projection.'}</p>
       <Suspense fallback={<p className="chart-canvas">Loading chart…</p>}>
         <Chart series={series} dark={dark} label={`${title}. Exact values are in the schedule below.`} />
       </Suspense>
-    </section>
+    </GlassSurface>
   );
 }
 

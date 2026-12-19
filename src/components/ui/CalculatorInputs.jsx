@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { fieldMax } from '../../utils/calculators.js';
+import { GlassButton, GlassFinish, GlassSurface } from './GlassSurface.jsx';
 import PaymentFrequency from './PaymentFrequency.jsx';
 import { formatMoney, formatNumber, formatRate, stripDollarPrefix } from '../../utils/formatters.js';
 
@@ -37,7 +38,7 @@ function MoneyEntry({ field, value, max, onChange }) {
         <label htmlFor={id}>{field.label}</label>
         {isDownPayment && <span className="down-payment-percent">{formatNumber(percent)}% of home price</span>}
       </div>
-      <span className="numeric-box">
+      <span className="numeric-box glass-control" data-liquid-control=""><GlassFinish />
         <span aria-hidden="true">$</span>
         <input
           id={id}
@@ -69,14 +70,14 @@ function MoneyEntry({ field, value, max, onChange }) {
           {[5, 10, 20].map((preset) => {
             const amount = Number((max * preset / 100).toFixed(2));
             return (
-              <button
+              <GlassButton
                 key={preset}
                 type="button"
                 className="outlined-button"
                 aria-label={`${preset}% down payment`}
                 aria-pressed={formatNumber(percent) === String(preset)}
                 onClick={() => applyAmount(amount)}
-              >{preset}%</button>
+              >{preset}%</GlassButton>
             );
           })}
         </div>
@@ -111,7 +112,7 @@ function NumericField({ field, value, max, onChange }) {
     <div className="number-field">
       <div className="field-top">
         <label htmlFor={id}>{label}</label>
-        <span className="numeric-box">
+        <span className="numeric-box glass-control" data-liquid-control=""><GlassFinish />
           {unit === '$' && <span aria-hidden="true">$</span>}
           <input
             id={id}
@@ -160,34 +161,37 @@ export default function CalculatorInputs({ config, inputs, update, reset }) {
   }
 
   return (
-    <section className="card inputs" aria-labelledby="input-title">
+    <GlassSurface className="card inputs" aria-labelledby="input-title">
       <div className="input-heading">
         <div>
           <h2 id="input-title">{config.inputTitle}</h2>
           <p>{config.inputDescription}</p>
         </div>
-        <button type="button" onClick={reset} className="text-button reset-button"><RotateCcw size={14} /> Reset</button>
+        <GlassButton onClick={reset} className="text-button reset-button"><RotateCcw size={14} /> Reset</GlassButton>
       </div>
       <div className="fields">{config.fields.map(field)}</div>
       {config.choice && (
         <label className="rate-choice">
           <span>{config.choice.label}</span>
-          <select value={inputs[config.choice.key]} onChange={(event) => update(config.choice.key, event.target.value)}>
-            {config.choice.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          <span className="glass-control rate-select" data-liquid-control="">
+            <GlassFinish />
+            <select value={inputs[config.choice.key]} onChange={(event) => update(config.choice.key, event.target.value)}>
+              {config.choice.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </span>
         </label>
       )}
       {config.extraFields && (
         <>
           <PaymentFrequency value={inputs.paymentFrequency} onChange={(value) => update('paymentFrequency', value)} />
           <details className="advanced">
-            <summary><SlidersHorizontal size={16} /> Extra payment options <ChevronDown size={16} className="disclosure-icon" /></summary>
+            <summary className="glass-control" data-liquid-control=""><GlassFinish interactive /><SlidersHorizontal size={16} /> Extra payment options <ChevronDown size={16} className="disclosure-icon" /></summary>
             <div className="advanced-fields">
               {config.extraFields.filter(({ key }) => key !== 'oneTimePaymentYear' || inputs.oneTimePayment > 0).map(field)}
             </div>
           </details>
         </>
       )}
-    </section>
+    </GlassSurface>
   );
 }

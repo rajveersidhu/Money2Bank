@@ -1,3 +1,4 @@
+import { GlassButton, GlassSurface } from './ui/GlassSurface.jsx';
 import { useState } from 'react';
 import { CalendarDays, ChevronDown, Download, Printer } from 'lucide-react';
 import { downloadSchedule } from '../utils/exportUtils.js';
@@ -26,7 +27,7 @@ export default function CalculatorSchedule({ type, rows, periodsPerYear = 12 }) 
   const exportColumns = [...columns, { key: 'periodCount', label: isDebt ? 'Payments in year' : 'Months in year' }];
 
   return (
-    <section className="card schedule" aria-labelledby="schedule-title">
+    <GlassSurface className="card schedule" aria-labelledby="schedule-title">
       <div className="schedule-heading">
         <div className="schedule-title">
           <span className="section-icon"><CalendarDays size={18} /></span>
@@ -36,8 +37,8 @@ export default function CalculatorSchedule({ type, rows, periodsPerYear = 12 }) 
           </div>
         </div>
         <div className="schedule-actions">
-          <button className="outlined-button print-button" type="button" aria-label="Print calculation" onClick={() => window.print()}><Printer size={16} /></button>
-          <button className="outlined-button" type="button" disabled={!rows.length} onClick={() => downloadSchedule(type, exportColumns, rows)}><Download size={15} /> Export CSV</button>
+          <GlassButton className="outlined-button print-button" aria-label="Print calculation" onClick={() => window.print()}><Printer size={16} /></GlassButton>
+          <GlassButton className="outlined-button" disabled={!rows.length} onClick={() => downloadSchedule(type, exportColumns, rows)}><Download size={15} /> Export CSV</GlassButton>
         </div>
       </div>
       {rows.length ? (
@@ -61,11 +62,11 @@ export default function CalculatorSchedule({ type, rows, periodsPerYear = 12 }) 
         </div>
       ) : <p className="empty-schedule">{isDebt ? 'No loan payments for this scenario.' : 'Your starting balance already meets the goal.'}</p>}
       {rows.length > 5 && (
-        <button type="button" className="schedule-expand text-button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <GlassButton className="schedule-expand text-button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {expanded ? 'Show first 5 years' : `Show all ${rows.length} years`}
           <ChevronDown size={16} className="disclosure-icon" />
-        </button>
+        </GlassButton>
       )}
-    </section>
+    </GlassSurface>
   );
 }

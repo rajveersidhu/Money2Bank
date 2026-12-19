@@ -1,3 +1,4 @@
+import { GlassSurface } from './ui/GlassSurface.jsx';
 import { lazy, Suspense } from 'react';
 import { ChartNoAxesCombined, Columns3 } from 'lucide-react';
 import { calculateMortgage } from '../utils/calculations.js';
@@ -22,7 +23,7 @@ function MortgageBalanceChart({ scenarios, dark }) {
   });
 
   return (
-    <section className="card visualization mortgage-balance" aria-labelledby="mortgage-balance-title">
+    <GlassSurface className="card visualization mortgage-balance" aria-labelledby="mortgage-balance-title">
       <div className="chart-heading">
         <span className="section-icon"><ChartNoAxesCombined size={18} aria-hidden="true" /></span>
         <div>
@@ -40,7 +41,7 @@ function MortgageBalanceChart({ scenarios, dark }) {
           />
         </Suspense>
       ) : <p className="mortgage-balance-empty">There’s no remaining balance for this mortgage.</p>}
-    </section>
+    </GlassSurface>
   );
 }
 
@@ -55,7 +56,7 @@ export default function MortgageComparison({ inputs, currentResult, dark }) {
 
   return (
     <>
-      <section className="card comparison" aria-labelledby="comparison-title">
+      <GlassSurface className="card comparison" aria-labelledby="comparison-title">
         <div className="comparison-heading">
           <span className="section-icon"><Columns3 size={18} aria-hidden="true" /></span>
           <div>
@@ -114,7 +115,7 @@ export default function MortgageComparison({ inputs, currentResult, dark }) {
             Each option includes {formatMoney(inputs.extraPayment, true)} extra per payment. The total extra paid each year depends on the payment frequency.
           </p>
         )}
-      </section>
+      </GlassSurface>
       <MortgageBalanceChart scenarios={scenarios} dark={dark} />
     </>
   );
