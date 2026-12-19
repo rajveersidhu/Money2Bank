@@ -146,7 +146,7 @@ function App() {
           <CalculatorResults type={type} inputs={inputs} result={result} dark={dark} assumptions={config.assumptions}>
             <CalculatorInputs key={`${type}-${resetCount}-${scenario?.type ?? ''}`} config={config} inputs={inputs} update={update} reset={reset} />
           </CalculatorResults>
-          {type === 'mortgage' && <MortgageComparison inputs={inputs} currentResult={result} />}
+          {type === 'mortgage' && <MortgageComparison inputs={inputs} currentResult={result} dark={dark} />}
           <CalculatorSchedule key={type} type={type} rows={result.schedule} periodsPerYear={result.periodsPerYear} />
           <footer className="footer">
             <span>Money2Bank</span>

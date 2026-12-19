@@ -79,9 +79,6 @@ function BalanceChart({ type, result, inputs, dark }) {
       <Suspense fallback={<p className="chart-canvas">Loading chart…</p>}>
         <Chart series={series} dark={dark} label={`${title}. Exact values are in the schedule below.`} />
       </Suspense>
-      <ul className="chart-legend">
-        {series.map(({ name }) => <li key={name}><i /> {name}</li>)}
-      </ul>
     </section>
   );
 }
