@@ -31,9 +31,20 @@ export function formatDuration(months) {
   return formatElapsed(months, 12, 'month');
 }
 
+function formatWeeks(weeks) {
+  return `${weeks} ${weeks === 1 ? 'week' : 'weeks'}`;
+}
+
+function formatRoundedDuration(amount, format) {
+  const duration = format(Math.round(amount));
+  return Number.isInteger(amount) ? duration : `About ${duration}`;
+}
+
 export function formatPayoffTime(periods, periodsPerYear) {
   if (periods === 0) return 'Paid off';
-  return periodsPerYear === 26 ? formatElapsed(periods * 2, 52, 'week') : formatDuration(periods);
+  if (periodsPerYear !== 26) return formatDuration(periods);
+  if (periods < periodsPerYear) return formatWeeks(periods * 2);
+  return formatRoundedDuration(periods * 12 / periodsPerYear, formatDuration);
 }
 
 export function formatPayoffDifference({ periods, periodsPerYear }, monthly) {
@@ -44,10 +55,8 @@ export function formatPayoffDifference({ periods, periodsPerYear }, monthly) {
   const unitsPerYear = periodsPerYear * monthly.periodsPerYear;
   const useMonths = absoluteDifference >= unitsPerYear;
   const amount = absoluteDifference * (useMonths ? 12 : 52) / unitsPerYear;
-  const rounded = Math.round(amount);
-  const elapsed = useMonths ? formatDuration(rounded) : `${rounded} ${rounded === 1 ? 'week' : 'weeks'}`;
   const duration = amount < 1
     ? 'Less than 1 week'
-    : `${Number.isInteger(amount) ? '' : 'About '}${elapsed}`;
+    : formatRoundedDuration(amount, useMonths ? formatDuration : formatWeeks);
   return `${duration} ${difference > 0 ? 'sooner' : 'later'} vs. monthly`;
 }

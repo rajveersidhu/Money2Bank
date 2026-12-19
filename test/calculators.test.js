@@ -294,7 +294,13 @@ test('saved loan terms in years migrate to months and updated scenarios round-tr
 
 test('payoff time displays monthly and biweekly periods in elapsed time', () => {
   assert.equal(formatPayoffTime(18, 12), '1 year, 6 months');
-  assert.equal(formatPayoffTime(28, 26), '1 year, 4 weeks');
+  assert.equal(formatPayoffTime(6, 12), '6 months');
+  assert.equal(formatPayoffTime(3, 26), '6 weeks');
+  assert.equal(formatPayoffTime(25, 26), '50 weeks');
+  assert.equal(formatPayoffTime(26, 26), '1 year');
+  assert.equal(formatPayoffTime(28, 26), 'About 1 year, 1 month');
+  assert.equal(formatPayoffTime(777, 26), 'About 29 years, 11 months');
+  assert.equal(formatPayoffTime(626, 26), 'About 24 years, 1 month');
   assert.equal(formatPayoffTime(0, 26), 'Paid off');
 });
 
