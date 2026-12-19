@@ -203,6 +203,31 @@ h1 { font-size: clamp(29px, 3.05vw, 45px); line-height: 1.1; letter-spacing: -.0
 .down-payment-presets .outlined-button { min-height: 33px; min-width: 45px; }
 .down-payment-presets .outlined-button[aria-pressed='true'] { color: var(--accent); background: var(--accent-soft); }
 
+/* Layout utilities used by the vendored RangeSlider. */
+.glass-range { margin-top: 2px; overflow: clip; overflow-clip-margin: 12px; }
+.glass-range .justify-between {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.glass-range .gap-4 { display: flex; align-items: center; }
+.glass-range .touch-pan-y {
+  position: relative;
+  flex: 1;
+  border-radius: 999px;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.glass-range .touch-pan-y:active { cursor: grabbing; }
+.glass-range .touch-pan-y:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.glass-range canvas { position: absolute; filter: grayscale(1); pointer-events: none; }
+.glass-range .size-px { width: 1px; height: 1px; pointer-events: none; }
+
 .range {
   --thumb-shape: scale(1);
   --thumb-fill: linear-gradient(145deg, var(--surface-solid), var(--surface));
@@ -482,7 +507,7 @@ td:last-child { font-weight: 700; }
 
 @media print {
   .app-shell, .app-shell[data-theme='dark'] { display: block; --ink: #161616; --accent: #161616; --subtle: #494949; --muted: #555; --surface: white; --surface-solid: white; --line: #d0d0d0; --surface-soft: #f4f4f4; --accent-soft: #ececec; --primary-mark: #292929; --secondary-mark: #a6a6a6; --chart-dash: #606060; --chart-dot: #383838; background: white; color: var(--ink); color-scheme: light; }
-  .sidebar, .topbar, .footer, .skip-link, .schedule-actions, .schedule-expand, .reset-button, .range, .range-bounds, .down-payment-presets, .money-hint, .glass-finish { display: none; }
+  .sidebar, .topbar, .footer, .skip-link, .schedule-actions, .schedule-expand, .reset-button, .range, .glass-range, .range-bounds, .down-payment-presets, .money-hint, .glass-finish { display: none; }
   .main-content { padding: 0; }
   .calculator-grid { grid-template-columns: 1fr 1fr; grid-template-areas: "inputs summary" "inputs details"; }
   .result-banner { background: white; color: var(--ink); border: 1px solid var(--line); }

@@ -150,7 +150,7 @@ function App() {
             </div>
             {scenario && <p className="shared-message">Shared scenario · Edits here stay separate from your saved inputs.</p>}
             <CalculatorResults type={type} inputs={inputs} result={result} dark={dark} assumptions={config.assumptions}>
-              <CalculatorInputs key={`${type}-${resetCount}-${scenario?.type ?? ''}`} config={config} inputs={inputs} update={update} reset={reset} />
+              <CalculatorInputs key={`${type}-${resetCount}-${scenario?.type ?? ''}`} config={config} inputs={inputs} update={update} reset={reset} dark={dark} />
             </CalculatorResults>
             {type === 'mortgage' && <MortgageComparison inputs={inputs} currentResult={result} dark={dark} />}
             <CalculatorSchedule key={type} type={type} rows={result.schedule} periodsPerYear={result.periodsPerYear} />

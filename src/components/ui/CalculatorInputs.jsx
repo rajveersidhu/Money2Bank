@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { fieldMax } from '../../utils/calculators.js';
 import { GlassButton, GlassFinish, GlassSurface } from './GlassSurface.jsx';
+import CalculatorSlider from './CalculatorSlider.jsx';
 import PaymentFrequency from './PaymentFrequency.jsx';
 import { formatMoney, formatNumber, formatRate, stripDollarPrefix } from '../../utils/formatters.js';
 
@@ -86,7 +87,7 @@ function MoneyEntry({ field, value, max, onChange }) {
   );
 }
 
-function NumericField({ field, value, max, onChange }) {
+function NumericField({ field, value, max, onChange, dark }) {
   const id = useId();
   const [draft, setDraft] = useState(null);
   const { label, min, step, unit, sliderMax } = field;
@@ -94,10 +95,9 @@ function NumericField({ field, value, max, onChange }) {
   // Keep an expanded range steady while the slider is being adjusted.
   const [expandedMax, setExpandedMax] = useState(() => sliderMax === undefined ? null : rangeLimit(value));
   const upper = expandedMax === null ? max : Math.max(expandedMax, rangeLimit(value));
-  const progress = upper > min ? 100 * (value - min) / (upper - min) : 0;
   const displayValue = unit === '%' ? formatRate : formatNumber;
   const boundLabel = (amount) => unit === '$' ? formatMoney(amount, !Number.isInteger(amount)) : `${displayValue(amount)}${unit === '%' ? '%' : ''}`;
-  const sliderValueLabel = unit === 'mo' ? `${value} ${value === 1 ? 'month' : 'months'}` : boundLabel(value);
+  const sliderValueLabel = (amount) => unit === 'mo' ? `${amount} ${amount === 1 ? 'month' : 'months'}` : boundLabel(amount);
 
   function applyDraft(text, finalize = false) {
     setDraft(finalize ? null : text);
@@ -126,18 +126,15 @@ function NumericField({ field, value, max, onChange }) {
           {unit && unit !== '$' && <span aria-hidden="true">{unit}</span>}
         </span>
       </div>
-      <input
-        className="range"
-        aria-label={`Adjust ${label.toLowerCase()}`}
-        aria-valuetext={sliderValueLabel}
-        type="range"
+      <CalculatorSlider
+        label={`Adjust ${label.toLowerCase()}`}
+        formatValue={sliderValueLabel}
         min={min}
         max={upper}
         step={step}
         value={value}
-        disabled={upper <= min}
-        style={{ '--progress': `${progress}%` }}
-        onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
+        dark={dark}
+        onChange={onChange}
       />
       <div className="range-bounds" aria-hidden="true">
         <span>{boundLabel(min)}</span><span>{boundLabel(upper)}</span>
@@ -146,7 +143,7 @@ function NumericField({ field, value, max, onChange }) {
   );
 }
 
-export default function CalculatorInputs({ config, inputs, update, reset }) {
+export default function CalculatorInputs({ config, inputs, update, reset, dark }) {
   function field(definition) {
     const Field = definition.step === undefined ? MoneyEntry : NumericField;
     return (
@@ -155,6 +152,7 @@ export default function CalculatorInputs({ config, inputs, update, reset }) {
         field={definition}
         value={inputs[definition.key]}
         max={fieldMax(definition, inputs)}
+        dark={dark}
         onChange={(value) => update(definition.key, value)}
       />
     );
