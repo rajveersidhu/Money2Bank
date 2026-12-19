@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { fieldMax } from '../../utils/calculators.js';
 import { GlassButton, GlassFinish, GlassSurface } from './GlassSurface.jsx';
@@ -6,12 +6,54 @@ import CalculatorSlider from './CalculatorSlider.jsx';
 import PaymentFrequency from './PaymentFrequency.jsx';
 import { formatMoney, formatNumber, formatRate, stripDollarPrefix } from '../../utils/formatters.js';
 
+const moneyAmountPattern = /^(\d+(?:,\d+)*)(\.\d{0,2})?$/;
+const unfinishedGrouping = /^([\d,]+)(\.\d{0,2})?$/;
+
+function formatMoneyEdit(input, inputType, previousText) {
+  const text = input.value;
+  const amountText = stripDollarPrefix(text);
+  const pattern = inputType?.startsWith('delete') ? unfinishedGrouping : moneyAmountPattern;
+  const parts = amountText.match(pattern);
+  if (!parts) return { text };
+
+  const [, whole, fraction = ''] = parts;
+  const grouped = whole.replaceAll(',', '').replace(/\B(?=(\d{3})+(?!\d))/g, ',') + fraction;
+  if (grouped === text) return { text };
+
+  const offset = text.trimEnd().length - amountText.length;
+  function moveCaret(position) {
+    const localPosition = Math.max(position - offset, 0);
+    let remaining = amountText.slice(0, localPosition).replaceAll(',', '').length;
+    let index = 0;
+    while (remaining > 0 && index < grouped.length) {
+      if (grouped[index] !== ',') remaining--;
+      index++;
+    }
+    // Delete can move past a separator that formatting just put back.
+    const skipComma = inputType === 'deleteContentForward' && grouped === previousText;
+    if (grouped[index] === ',' && (amountText[localPosition - 1] === ',' || skipComma)) index++;
+    return index;
+  }
+
+  return {
+    text: grouped,
+    selection: [moveCaret(input.selectionStart), moveCaret(input.selectionEnd), input.selectionDirection],
+  };
+}
+
 function MoneyEntry({ field, value, max, onChange }) {
   const id = useId();
+  const inputRef = useRef(null);
   const [draft, setDraft] = useState(null);
   const [showError, setShowError] = useState(false);
   const isDownPayment = field.key === 'downPayment';
   const percent = isDownPayment ? 100 * value / max : null;
+  const displayedValue = draft?.text ?? formatNumber(value);
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (draft?.selection && document.activeElement === input) input.setSelectionRange(...draft.selection);
+  }, [draft]);
 
   function applyAmount(amount) {
     setDraft(null);
@@ -22,8 +64,7 @@ function MoneyEntry({ field, value, max, onChange }) {
   function readAmount(text) {
     const trimmed = stripDollarPrefix(text);
     const amount = Number(trimmed.replaceAll(',', ''));
-    // Comma groups can shift while the user edits a formatted amount.
-    if (!/^\d+(?:,\d+)*(?:\.\d{0,2})?$/.test(trimmed) || !Number.isFinite(amount)) {
+    if (!moneyAmountPattern.test(trimmed) || !Number.isFinite(amount)) {
       return { error: 'Enter a dollar amount with up to two decimal places.' };
     }
     if (amount < field.min) return { error: 'Enter a home price greater than zero.' };
@@ -33,13 +74,17 @@ function MoneyEntry({ field, value, max, onChange }) {
     return { amount };
   }
 
-  const entry = draft === null ? null : readAmount(draft);
+  const entry = draft === null ? null : readAmount(draft.text);
   const error = showError && entry?.error;
 
-  function editAmount(text) {
-    setDraft(text);
+  function editAmount(event) {
+    const input = event.currentTarget;
+    const next = event.nativeEvent.isComposing
+      ? { text: input.value }
+      : formatMoneyEdit(input, event.nativeEvent.inputType, displayedValue);
+    setDraft(next);
     if (isDownPayment) {
-      const { amount } = readAmount(text);
+      const { amount } = readAmount(next.text);
       if (amount !== undefined && amount !== value) onChange(amount);
     }
   }
@@ -53,14 +98,15 @@ function MoneyEntry({ field, value, max, onChange }) {
       <span className="numeric-box glass-control" data-liquid-control=""><GlassFinish />
         <span aria-hidden="true">$</span>
         <input
+          ref={inputRef}
           id={id}
           type="text"
           inputMode="decimal"
           enterKeyHint="done"
-          value={draft ?? formatNumber(value)}
+          value={displayedValue}
           aria-invalid={error ? true : undefined}
           aria-describedby={error || !isDownPayment ? `${id}-hint` : undefined}
-          onChange={(event) => editAmount(event.target.value)}
+          onChange={editAmount}
           onBlur={() => {
             if (!entry) return;
             if (entry.error) setShowError(true);
