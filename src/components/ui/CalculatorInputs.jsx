@@ -1,0 +1,429 @@
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronDown, Redo2, RotateCcw, SlidersHorizontal, Undo2 } from 'lucide-react';
+import { fieldMax } from '../../utils/calculators.js';
+import { GlassButton, GlassFinish, GlassSurface } from './GlassSurface.jsx';
+import CalculatorSlider from './CalculatorSlider.jsx';
+import PaymentFrequency from './PaymentFrequency.jsx';
+import { formatDollarInput, formatMoney, formatNumber, formatRate, stripDollarPrefix } from '../../utils/formatters.js';
+
+const moneyAmountPattern = /^(\d+(?:,\d+)*)(\.\d{0,2})?$/;
+const moneyDraftPattern = /^(\d+(?:,\d+)*)(\.\d*)?$/;
+const unfinishedGrouping = /^([\d,]+)(\.\d*)?$/;
+const emptyHistory = { undo: [], redo: [] };
+
+function paddingToRemove(input, inputType, previousText) {
+  const text = input.value;
+  const padding = previousText.length - 1;
+  if (inputType?.startsWith('insert') && text.length === previousText.length + 1) {
+    // A second cent digit can be typed on either side of the automatic zero.
+    if (input.selectionStart === padding + 1 && text.slice(0, padding) === previousText.slice(0, padding) &&
+        /^\d0$/.test(text.slice(padding))) return text.length - 1;
+    if (input.selectionStart === text.length && text.startsWith(previousText) && /\d$/.test(text)) return padding;
+  }
+  if (inputType?.startsWith('delete') && text === previousText.slice(0, -2) + '0' &&
+      input.selectionStart === text.length - 1) return text.length - 1;
+  return -1;
+}
+
+function formatMoneyEdit(input, inputType, previousText, wasPadded) {
+  const deleting = inputType?.startsWith('delete');
+  const removed = wasPadded ? paddingToRemove(input, inputType, previousText) : -1;
+  const text = removed < 0 ? input.value : input.value.slice(0, removed) + input.value.slice(removed + 1);
+  const amountText = stripDollarPrefix(text);
+  const pattern = deleting ? unfinishedGrouping : moneyDraftPattern;
+  const parts = amountText.match(pattern);
+  if (!parts) return { text };
+
+  const [, whole, fraction = ''] = parts;
+  const previousFraction = previousText.match(/\.\d*$/)?.[0] ?? '';
+  const deletedCents = deleting && fraction !== previousFraction;
+  // Deleting a synthetic zero also clears the cent digit it belongs to.
+  const deletedPadding = wasPadded && (inputType === 'deleteContentBackward' || inputType === 'deleteContentForward') &&
+    text === previousText.slice(0, -1);
+  const dropDecimals = deletedPadding || fraction === '.00' || (deletedCents && /^\.0*$/.test(fraction));
+  const paddedFraction = !deleting && /^\.[1-9]$/.test(fraction);
+  const padded = paddedFraction || (wasPadded && removed < 0 && fraction === previousFraction);
+  const decimals = dropDecimals ? '' : paddedFraction ? fraction + '0' : fraction;
+  const grouped = whole.replaceAll(',', '').replace(/\B(?=(\d{3})+(?!\d))/g, ',') + decimals;
+  if (grouped === input.value) return { text: grouped, padded };
+
+  const offset = text.trimEnd().length - amountText.length;
+  function moveCaret(position) {
+    const adjusted = removed >= 0 && position > removed ? position - 1 : position;
+    const localPosition = Math.max(adjusted - offset, 0);
+    let remaining = amountText.slice(0, localPosition).replaceAll(',', '').length;
+    let index = 0;
+    while (remaining > 0 && index < grouped.length) {
+      if (grouped[index] !== ',') remaining--;
+      index++;
+    }
+    // Delete can move past a separator that formatting just put back.
+    const skipComma = inputType === 'deleteContentForward' && grouped === previousText;
+    if (grouped[index] === ',' && (amountText[localPosition - 1] === ',' || skipComma)) index++;
+    return index;
+  }
+
+  return {
+    text: grouped,
+    padded,
+    selection: [moveCaret(input.selectionStart), moveCaret(input.selectionEnd), input.selectionDirection],
+  };
+}
+
+function moneySnapshot(input, padded, value) {
+  return {
+    text: input.value,
+    padded,
+    value,
+    selection: [input.selectionStart, input.selectionEnd, input.selectionDirection],
+  };
+}
+
+function useFieldDraft(formattedValue, groupMoney, value, onChange, history, setHistory) {
+  const inputRef = useRef(null);
+  const [draft, setDraft] = useState(null);
+  const beforeEdit = useRef(null);
+  const { undo, redo } = history;
+  const displayedValue = draft?.text ?? formattedValue;
+  const padded = draft?.padded;
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (draft?.selection && document.activeElement === input) input.setSelectionRange(...draft.selection);
+  }, [draft]);
+
+  useLayoutEffect(() => {
+    if (!groupMoney) return;
+    const input = inputRef.current;
+    // Capture the original selection before the browser inserts or deletes text.
+    function recordBeforeEdit(event) {
+      if (event.isComposing || event.inputType?.startsWith('history')) {
+        beforeEdit.current = null;
+        return;
+      }
+      beforeEdit.current = moneySnapshot(input, padded, value);
+    }
+    input.addEventListener('beforeinput', recordBeforeEdit);
+    return () => input.removeEventListener('beforeinput', recordBeforeEdit);
+  }, [groupMoney, padded, value]);
+
+  function readEdit(event) {
+    const input = event.currentTarget;
+    const previous = beforeEdit.current;
+    beforeEdit.current = null;
+    if (!groupMoney || event.nativeEvent.isComposing) return { text: input.value };
+
+    const next = formatMoneyEdit(input, event.nativeEvent.inputType, displayedValue, padded);
+    if (displayedValue !== next.text || Boolean(padded) !== Boolean(next.padded)) {
+      if (previous) setHistory({ undo: [...undo.slice(-99), previous], redo: [] });
+      else if (redo.length) setHistory({ undo, redo: [] });
+    }
+    return next;
+  }
+
+  function restoreHistory(isRedo) {
+    beforeEdit.current = null;
+    const snapshot = (isRedo ? redo : undo).at(-1);
+    if (!snapshot) return;
+
+    const input = inputRef.current;
+    const current = moneySnapshot(input, padded, value);
+    setHistory(isRedo
+      ? { undo: [...undo, current], redo: redo.slice(0, -1) }
+      : { undo: undo.slice(0, -1), redo: [...redo, current] });
+    setDraft(snapshot);
+    if (snapshot.value !== value) onChange(snapshot.value);
+    input.focus({ preventScroll: true });
+  }
+
+  function restoreEdit(event) {
+    if (!groupMoney || (!event.metaKey && !event.ctrlKey) || event.altKey || event.nativeEvent.isComposing) return;
+    const key = event.key.toLowerCase();
+    const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey);
+    if (key !== 'z' && !isRedo) return;
+
+    event.preventDefault();
+    restoreHistory(isRedo);
+  }
+
+  function clearHistory() {
+    beforeEdit.current = null;
+    if (undo.length || redo.length) setHistory(emptyHistory);
+  }
+
+  return {
+    inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory,
+    historyActions: {
+      canUndo: undo.length > 0, canRedo: redo.length > 0,
+      undoEdit: () => restoreHistory(false), redoEdit: () => restoreHistory(true),
+    },
+  };
+}
+
+function MoneyHistoryButtons({ id, label, actions }) {
+  const buttons = [
+    ['Undo', <Undo2 size={20} aria-hidden="true" />, actions.canUndo, actions.undoEdit],
+    ['Redo', <Redo2 size={20} aria-hidden="true" />, actions.canRedo, actions.redoEdit],
+  ];
+  return (
+    <span className="money-history">
+      {buttons.map(([name, icon, available, action]) => (
+        <button
+          key={name}
+          type="button"
+          className="money-history-button"
+          aria-label={`${name} edit to ${label.toLowerCase()}`}
+          aria-controls={id}
+          disabled={!available}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={action}
+        >
+          {icon}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+function MoneyEntry({ field, value, max, onChange, history, setHistory }) {
+  const id = useId();
+  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, historyActions } =
+    useFieldDraft(formatDollarInput(value), true, value, onChange, history, setHistory);
+  const [showError, setShowError] = useState(false);
+  const isDownPayment = field.key === 'downPayment';
+  const percent = isDownPayment ? 100 * value / max : null;
+
+  function applyAmount(amount) {
+    setDraft(null);
+    setShowError(false);
+    if (amount !== value) onChange(amount);
+  }
+
+  function readAmount(text) {
+    const trimmed = stripDollarPrefix(text);
+    const amount = Number(trimmed.replaceAll(',', ''));
+    if (!moneyAmountPattern.test(trimmed) || !Number.isFinite(amount)) {
+      return { error: 'Enter a dollar amount with up to two decimal places.' };
+    }
+    if (amount < field.min) return { error: 'Enter a home price greater than zero.' };
+    if (amount > max) {
+      return { error: isDownPayment ? 'Down payment must be at or below the home price.' : `Enter ${formatMoney(max, true)} or less.` };
+    }
+    return { amount };
+  }
+
+  const entry = draft === null ? null : readAmount(draft.text);
+  const error = showError && entry?.error;
+
+  function editAmount(event) {
+    const next = readEdit(event);
+    setDraft(next);
+    if (isDownPayment) {
+      const { amount } = readAmount(next.text);
+      if (amount !== undefined && amount !== value) onChange(amount);
+    }
+  }
+
+  return (
+    <div className="money-entry">
+      <div className="field-top">
+        <label htmlFor={id}>{field.label}</label>
+        {isDownPayment && <span className="down-payment-percent">{formatNumber(percent)}% of home price</span>}
+      </div>
+      <span className="numeric-box glass-control" data-liquid-control=""><GlassFinish />
+        <span aria-hidden="true">$</span>
+        <input
+          ref={inputRef}
+          id={id}
+          type="text"
+          inputMode="decimal"
+          enterKeyHint="done"
+          value={displayedValue}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error || !isDownPayment ? `${id}-hint` : undefined}
+          onChange={editAmount}
+          onBlur={() => {
+            if (!entry) return;
+            if (entry.error) setShowError(true);
+            else applyAmount(entry.amount);
+          }}
+          onKeyDown={(event) => {
+            restoreEdit(event);
+            if (event.key === 'Enter') event.currentTarget.blur();
+            if (event.key === 'Escape') {
+              clearHistory();
+              setDraft(null);
+              setShowError(false);
+            }
+          }}
+        />
+        <MoneyHistoryButtons id={id} label={field.label} actions={historyActions} />
+      </span>
+      {error
+        ? <p id={`${id}-hint`} className="money-error" role="alert">{error} The estimate uses the last valid amount.</p>
+        : !isDownPayment && <p id={`${id}-hint`} className="money-hint">Type or paste the price, then press Enter or leave the field to update.</p>}
+      {isDownPayment && (
+        <div className="down-payment-presets" role="group" aria-label="Set down payment as a percentage of the home price">
+          {[5, 10, 20].map((preset) => {
+            const amount = Number((max * preset / 100).toFixed(2));
+            return (
+              <GlassButton
+                key={preset}
+                type="button"
+                className="outlined-button"
+                aria-label={`${preset}% down payment`}
+                aria-pressed={formatNumber(percent) === String(preset)}
+                onClick={() => {
+                  clearHistory();
+                  applyAmount(amount);
+                }}
+              >{preset}%</GlassButton>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NumericField({ field, value, max, onChange, dark, history, setHistory }) {
+  const id = useId();
+  const { label, min, step, unit, sliderMax } = field;
+  const displayValue = unit === '$' ? formatDollarInput : unit === '%' ? formatRate : formatNumber;
+  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, historyActions } =
+    useFieldDraft(displayValue(value), unit === '$', value, onChange, history, setHistory);
+  const [showError, setShowError] = useState(false);
+  const rangeLimit = (amount) => Math.min(max, Math.max(sliderMax, Math.ceil(amount)));
+  // Keep an expanded range steady while the slider is being adjusted.
+  const [expandedMax, setExpandedMax] = useState(() => sliderMax === undefined ? null : rangeLimit(value));
+  const upper = expandedMax === null ? max : Math.max(expandedMax, rangeLimit(value));
+  const boundLabel = (amount) => unit === '$' ? formatMoney(amount, !Number.isInteger(amount)) : `${displayValue(amount)}${unit === '%' ? '%' : ''}`;
+  const sliderValueLabel = (amount) => unit === 'mo' ? `${amount} ${amount === 1 ? 'month' : 'months'}` : boundLabel(amount);
+
+  function readNumber(text) {
+    const cleaned = (unit === '$' ? stripDollarPrefix(text) : text.trim()).replaceAll(',', '');
+    const number = Number(cleaned);
+    if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(cleaned) || !Number.isFinite(number)) {
+      return { error: 'Enter a number.' };
+    }
+    if (number < min) return { error: `Enter ${boundLabel(min)} or more.` };
+    if (number > max) return { error: `Enter ${boundLabel(max)} or less.` };
+    return { number };
+  }
+
+  const error = showError && draft !== null && readNumber(draft.text).error;
+
+  function applyDraft(next, finalize = false) {
+    const { error: message, number } = readNumber(next.text);
+    setDraft(finalize && !message ? null : next);
+    if (finalize) setShowError(Boolean(message));
+    if (message) return;
+    if (finalize && sliderMax !== undefined) setExpandedMax(rangeLimit(number));
+    onChange(number);
+  }
+
+  return (
+    <div className="number-field">
+      <div className={unit === '$' ? 'field-top money-field-top' : 'field-top'}>
+        <label htmlFor={id}>{label}</label>
+        <span className="numeric-box glass-control" data-liquid-control=""><GlassFinish />
+          {unit === '$' && <span aria-hidden="true">$</span>}
+          <input
+            ref={inputRef}
+            id={id}
+            type="text"
+            inputMode={min < 0 ? 'text' : unit === '%' || unit === '$' ? 'decimal' : 'numeric'}
+            value={displayedValue}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-hint` : undefined}
+            onChange={(event) => applyDraft(readEdit(event))}
+            onBlur={() => { if (draft !== null) applyDraft(draft, true); }}
+            onKeyDown={(event) => {
+              restoreEdit(event);
+              if (event.key === 'Enter') event.currentTarget.blur();
+              if (event.key === 'Escape') {
+                clearHistory();
+                setDraft(null);
+                setShowError(false);
+              }
+            }}
+          />
+          {unit === '$' && <MoneyHistoryButtons id={id} label={label} actions={historyActions} />}
+          {unit && unit !== '$' && <span aria-hidden="true">{unit}</span>}
+        </span>
+      </div>
+      {error && <p id={`${id}-hint`} className="money-error" role="alert">{error} The estimate uses the last valid value.</p>}
+      <CalculatorSlider
+        label={`Adjust ${label.toLowerCase()}`}
+        formatValue={sliderValueLabel}
+        min={min}
+        max={upper}
+        step={step}
+        value={value}
+        dark={dark}
+        onChange={(amount) => {
+          clearHistory();
+          setDraft(null);
+          setShowError(false);
+          onChange(amount);
+        }}
+      />
+      <div className="range-bounds" aria-hidden="true">
+        <span>{boundLabel(min)}</span><span>{boundLabel(upper)}</span>
+      </div>
+    </div>
+  );
+}
+
+export default function CalculatorInputs({ config, inputs, update, reset, dark, histories, updateHistory }) {
+  function field(definition) {
+    const Field = definition.step === undefined ? MoneyEntry : NumericField;
+    return (
+      <Field
+        key={definition.key}
+        field={definition}
+        value={inputs[definition.key]}
+        max={fieldMax(definition, inputs)}
+        dark={dark}
+        onChange={(value) => update(definition.key, value)}
+        history={histories?.[definition.key] ?? emptyHistory}
+        setHistory={(history) => updateHistory(definition.key, history)}
+      />
+    );
+  }
+
+  return (
+    <GlassSurface className="card inputs" aria-labelledby="input-title">
+      <div className="input-heading">
+        <div>
+          <h2 id="input-title">{config.inputTitle}</h2>
+          <p>{config.inputDescription}</p>
+        </div>
+        <GlassButton onClick={reset} className="text-button reset-button"><RotateCcw size={14} /> Reset</GlassButton>
+      </div>
+      <div className="fields">{config.fields.map(field)}</div>
+      {config.choice && (
+        <label className="rate-choice">
+          <span>{config.choice.label}</span>
+          <span className="glass-control rate-select" data-liquid-control="">
+            <GlassFinish />
+            <select value={inputs[config.choice.key]} onChange={(event) => update(config.choice.key, event.target.value)}>
+              {config.choice.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </span>
+        </label>
+      )}
+      {config.extraFields && (
+        <>
+          <PaymentFrequency value={inputs.paymentFrequency} onChange={(value) => update('paymentFrequency', value)} />
+          <details className="advanced">
+            <summary className="glass-control" data-liquid-control=""><GlassFinish interactive /><SlidersHorizontal size={16} /> Extra payment options <ChevronDown size={16} className="disclosure-icon" /></summary>
+            <div className="advanced-fields">
+              {config.extraFields.filter(({ key }) => key !== 'oneTimePaymentYear' || inputs.oneTimePayment > 0).map(field)}
+            </div>
+          </details>
+        </>
+      )}
+    </GlassSurface>
+  );
+}

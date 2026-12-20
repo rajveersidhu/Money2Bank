@@ -1,0 +1,155 @@
+import { calculateInvestment, calculateLoan, calculateMortgage, calculateSavings } from './calculations.js';
+
+const money = (key, label, min, max, step) => ({ key, label, min, max, step, unit: '$' });
+const years = (key, label, max) => ({ key, label, min: 1, max, step: 1, unit: 'yrs' });
+const rate = (key, label, min, max, sliderMax, step = 0.1) => ({ key, label, min, max, step, sliderMax, unit: '%' });
+
+// Leave room for lifetime interest at the longest term and highest supported mortgage rate.
+const maxCurrencyAmount = 5_000_000_000_000;
+
+export const mortgageFrequencies = [
+  ['monthly', 'Monthly'],
+  ['standardBiweekly', 'Biweekly'],
+  ['biweekly', 'Accelerated biweekly'],
+];
+
+export const calculators = {
+  mortgage: {
+    label: 'Mortgage',
+    description: 'Estimate your mortgage payment and see how much your home loan could cost over time.',
+    inputTitle: 'Loan details',
+    inputDescription: 'Enter the price and terms of your home loan.',
+    defaults: {
+      homePrice: 300000, downPayment: 60000, loanTerm: 30, interestRate: 6.5,
+      paymentFrequency: 'monthly', compounding: 'monthly', extraPayment: 0, oneTimePayment: 0, oneTimePaymentYear: 1,
+    },
+    fields: [
+      money('homePrice', 'Home price', 0.01, maxCurrencyAmount),
+      money('downPayment', 'Down payment', 0, 'homePrice'),
+      years('loanTerm', 'Amortization period', 50),
+      rate('interestRate', 'Interest rate', 0, 25, 12, 0.125),
+    ],
+    choice: {
+      key: 'compounding', label: 'Interest compounding',
+      options: [['monthly', 'Monthly'], ['semiannual', 'Twice a year']],
+    },
+    extraFields: [
+      money('extraPayment', 'Extra per payment', 0, 15000, 50),
+      money('oneTimePayment', 'One-time payment', 0, 100000, 1000),
+      { ...years('oneTimePaymentYear', 'Apply at end of year', 'loanTerm'), unit: '' },
+    ],
+    calculate: calculateMortgage,
+    assumptions: 'The rate stays fixed over the full amortization period. The payment covers principal and interest. Taxes, insurance, HOA dues, and fees are excluded. Both biweekly options use 26 payments per year. Standard biweekly spreads 12 monthly payments across the year. Accelerated biweekly pays half the monthly amount each time.',
+  },
+  loan: {
+    label: 'Loan',
+    description: 'Estimate your monthly payment and track the remaining balance over the life of your loan.',
+    inputTitle: 'Loan details',
+    inputDescription: 'Enter the amount, term in months, and annual interest rate.',
+    defaults: { loanAmount: 25000, loanMonths: 60, interestRate: 5.5 },
+    fields: [
+      money('loanAmount', 'Loan amount', 1000, 100000, 500),
+      { key: 'loanMonths', label: 'Loan term', min: 1, max: 360, step: 1, unit: 'mo' },
+      rate('interestRate', 'Interest rate', 0, 50, 25),
+    ],
+    calculate: calculateLoan,
+    assumptions: 'Fixed-rate monthly payments use one-twelfth of the annual interest rate each month. Totals include principal and interest and exclude fees.',
+  },
+  investment: {
+    label: 'Investment',
+    description: 'Explore how contributions and a hypothetical annual return could change your portfolio over time.',
+    inputTitle: 'Investment details',
+    inputDescription: 'Set your starting amount, contribution, and time horizon.',
+    defaults: { initialAmount: 10000, monthlyContribution: 500, years: 10, returnRate: 7, rateBasis: 'nominal' },
+    fields: [
+      money('initialAmount', 'Initial investment', 0, 100000, 500),
+      money('monthlyContribution', 'Monthly contribution', 0, 5000, 50),
+      years('years', 'Time horizon', 40),
+      rate('returnRate', 'Annual return', -25, 25),
+    ],
+    choice: {
+      key: 'rateBasis', label: 'Return type',
+      options: [['nominal', 'Nominal annual rate'], ['effective', 'Effective annual return']],
+    },
+    calculate: calculateInvestment,
+    assumptions: 'The nominal annual rate is divided by 12. The effective annual return is spread across 12 compounding periods. Contributions are added at month end. Excludes taxes, fees, and inflation.',
+  },
+  savings: {
+    label: 'Savings',
+    description: 'See when you could reach a savings goal with a starting balance and regular deposits.',
+    inputTitle: 'Savings goal',
+    inputDescription: 'Set your target and how much you plan to save.',
+    defaults: { targetAmount: 50000, startingBalance: 0, monthlySavings: 500, interestRate: 3, rateBasis: 'nominal' },
+    fields: [
+      money('targetAmount', 'Target amount', 1000, 200000, 1000),
+      money('startingBalance', 'Starting balance', 0, 200000, 1000),
+      money('monthlySavings', 'Monthly deposit', 0, 5000, 50),
+      rate('interestRate', 'Annual interest rate', 0, 25, 8),
+    ],
+    choice: {
+      key: 'rateBasis', label: 'Rate type',
+      options: [['nominal', 'Nominal annual rate'], ['effective', 'Annual percentage yield (APY)']],
+    },
+    calculate: calculateSavings,
+    assumptions: 'Deposits are added at the start of each month. The projection checks the balance at month end for up to 50 years. Choose APY if your quoted rate already includes annual compounding.',
+  },
+};
+
+export function isCalculator(value) {
+  return Object.hasOwn(calculators, value);
+}
+
+export function fieldMax(field, inputs) {
+  return typeof field.max === 'string' ? inputs[field.max] : field.max;
+}
+
+export function normalizeInputs(type, raw) {
+  const { defaults, fields, extraFields = [], choice } = calculators[type];
+  const inputs = { ...defaults };
+  for (const field of [...fields, ...extraFields]) {
+    const legacyMonths = field.key === 'loanMonths' && Number.isFinite(raw?.loanTerm)
+      ? Math.min(30, Math.max(1, Math.round(raw.loanTerm))) * 12 : undefined;
+    const value = raw?.[field.key] ?? legacyMonths;
+    const max = fieldMax(field, inputs);
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      const precision = field.unit === '%' ? 4 : field.unit === '$' ? 2 : 0;
+      const rounded = Number(value.toFixed(precision));
+      inputs[field.key] = Math.min(max, Math.max(field.min, rounded));
+    } else {
+      inputs[field.key] = Math.min(max, inputs[field.key]);
+    }
+  }
+  if (type === 'mortgage' && mortgageFrequencies.some(([frequency]) => frequency === raw?.paymentFrequency)) {
+    inputs.paymentFrequency = raw.paymentFrequency;
+  }
+  if (choice?.options.some(([value]) => value === raw?.[choice.key])) inputs[choice.key] = raw[choice.key];
+  return inputs;
+}
+
+export function parseScenario(location) {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const fragment = params.get('scenario');
+  const legacy = params.has('tool') ? null : new URLSearchParams(location.search).get('calc');
+  try {
+    const scenario = fragment ? JSON.parse(fragment) : legacy ? JSON.parse(atob(legacy)) : null;
+    if (scenario && isCalculator(scenario.type)) {
+      // Links from the previous picker may still carry a dollar currency code.
+      if (scenario.currency != null && !['USD', 'CAD'].includes(scenario.currency)) return null;
+
+      return {
+        type: scenario.type,
+        data: normalizeInputs(scenario.type, scenario.data),
+      };
+    }
+  } catch {
+    // An invalid shared scenario can still open the selected calculator.
+  }
+  return null;
+}
+
+export function scenarioUrl(location, type, data) {
+  const url = new URL(location.origin);
+  url.pathname = location.pathname;
+  url.hash = new URLSearchParams({ tool: type, scenario: JSON.stringify({ type, data }) });
+  return url.href;
+}

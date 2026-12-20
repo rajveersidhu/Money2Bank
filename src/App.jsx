@@ -1,104 +1,203 @@
-import React, { useState } from 'react';
-import { ThemeProvider } from './context/ThemeContext';
-import { CalculatorProvider } from './context/CalculatorContext';
-import Tabs from './components/ui/Tabs';
-import DarkModeToggle from './components/ui/DarkModeToggle';
-import MortgageCalculator from './components/calculators/MortgageCalculator';
-import InvestmentCalculator from './components/calculators/InvestmentCalculator';
-import LoanCalculator from './components/calculators/LoanCalculator';
-import SavingsCalculator from './components/calculators/SavingsCalculator';
-import { Calculator } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowUpRight, ChartNoAxesCombined, ChevronRight, CircleCheck, House,
+  Landmark, Link2, Moon, PiggyBank, ShieldCheck, Sun, X,
+} from 'lucide-react';
+import { GlassButton, GlassFinish, GlassSurface, GlassThemeProvider } from './components/ui/GlassSurface.jsx';
+import CalculatorInputs from './components/ui/CalculatorInputs.jsx';
+import CalculatorResults from './components/CalculatorResults.jsx';
+import MortgageComparison from './components/MortgageComparison.jsx';
+import CalculatorSchedule from './components/CalculatorSchedule.jsx';
+import { useBrowserStorage } from './hooks/useBrowserStorage.js';
+import { calculators, isCalculator, normalizeInputs, parseScenario, scenarioUrl } from './utils/calculators.js';
 
-function AppContent() {
-  const [activeTab, setActiveTab] = useState('mortgage');
+const icons = { mortgage: House, loan: Landmark, investment: ChartNoAxesCombined, savings: PiggyBank };
+const order = ['mortgage', 'investment', 'loan', 'savings'];
 
-  const tabs = [
-    { id: 'mortgage', label: 'Mortgage' },
-    { id: 'investment', label: 'Investment' },
-    { id: 'loan', label: 'Loan' },
-    { id: 'savings', label: 'Savings' }
-  ];
+function readLocation() {
+  const tool = new URLSearchParams(window.location.hash.slice(1)).get('tool');
+  const scenario = parseScenario(window.location);
+  const type = scenario?.type ?? (isCalculator(tool) ? tool : 'mortgage');
+  const sessionKey = scenario ? window.location.href : type;
+  return { type, scenario, sessionKey };
+}
 
-  const renderCalculator = () => {
-    switch (activeTab) {
-      case 'mortgage':
-        return <MortgageCalculator />;
-      case 'investment':
-        return <InvestmentCalculator />;
-      case 'loan':
-        return <LoanCalculator />;
-      case 'savings':
-        return <SavingsCalculator />;
-      default:
-        return <MortgageCalculator />;
+function Sidebar({ active }) {
+  return (
+    <GlassSurface as="aside" className="sidebar">
+      <a className="brand" href="#tool=mortgage" aria-label="Money2Bank home">
+        <span className="brand-icon glass-control" data-liquid-control=""><GlassFinish interactive /><Landmark size={21} strokeWidth={2} /></span>
+        <span>Money<span className="brand-accent">2</span>Bank<small>Financial toolkit</small></span>
+      </a>
+      <nav className="navigation" aria-label="Calculators">
+        <span className="navigation-label">Calculators</span>
+        {order.map((type) => {
+          const Icon = icons[type];
+          return (
+            <a key={type} href={`#tool=${type}`} className="glass-control" data-liquid-control="" aria-current={active === type ? 'page' : undefined}>
+              <GlassFinish interactive />
+              <Icon size={18} aria-hidden="true" /><span>{calculators[type].label}</span><ChevronRight className="nav-chevron" size={15} aria-hidden="true" />
+            </a>
+          );
+        })}
+      </nav>
+      <div className="sidebar-note"><ShieldCheck size={17} /><span>Calculations run in your browser.</span></div>
+    </GlassSurface>
+  );
+}
+
+function ShareButton({ type, inputs }) {
+  const [copiedLink, setCopiedLink] = useState('');
+  const [manualLink, setManualLink] = useState('');
+  const dialog = useRef(null);
+  const link = scenarioUrl(window.location, type, inputs);
+  const copied = copiedLink === link;
+
+  async function share() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedLink(link);
+    } catch {
+      setManualLink(link);
+      dialog.current.showModal();
     }
-  };
+  }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg-secondary)' }}>
-      {/* Header */}
-      <header style={{
-        background: 'var(--bg-primary)',
-        borderBottom: '1px solid var(--border-color)',
-        padding: '1rem 0',
-        marginBottom: 'var(--spacing-lg)'
-      }}>
-        <div style={{
-          maxWidth: '1200px',
-          margin: '0 auto',
-          padding: '0 var(--spacing-md)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between'
-        }}>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.75rem'
-          }}>
-            <div style={{
-              background: 'var(--accent-primary)',
-              padding: '0.5rem',
-              borderRadius: 'var(--radius-md)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
-              <Calculator size={24} color="white" />
-            </div>
-            <h1 style={{
-              fontSize: '1.5rem',
-              fontWeight: '700',
-              color: 'var(--text-primary)'
-            }}>
-              Money2Bank Financial Calculators
-            </h1>
-          </div>
-
-          <DarkModeToggle />
+    <>
+      <GlassButton className="outlined-button share-button" onClick={share}>
+        {copied ? <CircleCheck size={16} /> : <Link2 size={16} />}
+        <span>{copied ? 'Link copied' : 'Share'}</span>
+      </GlassButton>
+      <span className="sr-only" role="status">{copied ? 'Scenario link copied to the clipboard.' : ''}</span>
+      <GlassSurface as="dialog" ref={dialog} className="share-dialog" aria-labelledby="share-title">
+        <div>
+          <h2 id="share-title">Share your scenario</h2>
+          <form method="dialog"><GlassButton type="submit" className="icon-button" aria-label="Close share dialog"><X size={18} /></GlassButton></form>
         </div>
-      </header>
-
-      {/* Main Content */}
-      <main style={{
-        maxWidth: '1200px',
-        margin: '0 auto',
-        padding: '0 var(--spacing-md) var(--spacing-lg)'
-      }}>
-        <Tabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />
-        {renderCalculator()}
-      </main>
-    </div>
+        <label htmlFor="scenario-link">Copy this link to share the current inputs.</label>
+        <span className="glass-control share-link-field" data-liquid-control="">
+          <GlassFinish />
+          <input id="scenario-link" readOnly value={manualLink} onFocus={(event) => event.currentTarget.select()} />
+        </span>
+      </GlassSurface>
+    </>
   );
 }
 
 function App() {
+  const [saved, setSaved] = useBrowserStorage('localStorage', 'money2bank.scenarios.v1', {});
+  const [isDark, setDark] = useBrowserStorage('localStorage', 'darkMode', false);
+  const [location, setLocation] = useState(readLocation);
+  const [calculatorSessions, setCalculatorSessions] = useBrowserStorage('sessionStorage', 'money2bank.calculatorSessions.v1', {});
+  const [resetCount, setResetCount] = useState(0);
+  const { type, scenario, sessionKey } = location;
+  const config = calculators[type];
+  const Icon = icons[type];
+  const dark = isDark === true;
+
+  useEffect(() => {
+    function onHashChange() {
+      setLocation(readLocation());
+    }
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const session = calculatorSessions[sessionKey];
+  const inputs = normalizeInputs(type, session?.sharedInputs ?? scenario?.data ?? saved?.[type]);
+  const result = config.calculate(inputs);
+
+  function saveInputs(next) {
+    if (scenario) {
+      setCalculatorSessions((previous) => ({
+        ...previous,
+        [sessionKey]: { ...previous[sessionKey], sharedInputs: next },
+      }));
+    } else {
+      setSaved((previous) => ({ ...previous, [type]: next }));
+    }
+  }
+
+  function updateHistory(field, history) {
+    setCalculatorSessions((previous) => {
+      const previousSession = previous[sessionKey];
+      return {
+        ...previous,
+        [sessionKey]: { ...previousSession, histories: { ...previousSession?.histories, [field]: history } },
+      };
+    });
+  }
+
+  function update(key, value) {
+    saveInputs(normalizeInputs(type, { ...inputs, [key]: value }));
+  }
+
+  function reset() {
+    setCalculatorSessions((previous) => ({
+      ...previous,
+      [sessionKey]: scenario ? { sharedInputs: config.defaults } : {},
+    }));
+    if (!scenario) saveInputs(config.defaults);
+    setResetCount((count) => count + 1);
+  }
+
   return (
-    <ThemeProvider>
-      <CalculatorProvider>
-        <AppContent />
-      </CalculatorProvider>
-    </ThemeProvider>
+    <GlassThemeProvider dark={dark}>
+      <div className="app-shell" data-theme={dark ? 'dark' : 'light'}>
+        <a href="#main-content" className="skip-link" onClick={(event) => {
+          event.preventDefault();
+          const main = document.getElementById('main-content');
+          main.focus();
+          main.scrollIntoView();
+        }}>Skip to calculator</a>
+        <Sidebar active={type} />
+        <div className="workspace">
+          <GlassSurface as="header" className="topbar">
+            <div className="breadcrumbs"><span>Calculators</span><ChevronRight size={14} /><strong>{config.label}</strong></div>
+            <div className="topbar-actions">
+              <GlassButton className="icon-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setDark(!dark)}>
+                {dark ? <Sun size={18} /> : <Moon size={17} />}
+              </GlassButton>
+              <ShareButton key={type} type={type} inputs={inputs} />
+            </div>
+          </GlassSurface>
+          <main id="main-content" className="main-content" tabIndex={-1}>
+            <div className="page-heading" key={type}>
+              <span className="page-icon glass-control" data-liquid-control=""><GlassFinish /><Icon size={26} strokeWidth={1.8} /></span>
+              <div>
+                <h1>{config.label} calculator</h1>
+                <p>{config.description}</p>
+              </div>
+            </div>
+            {scenario && <p className="shared-message">Shared scenario · Edits here stay separate from your saved inputs.</p>}
+            <CalculatorResults type={type} inputs={inputs} result={result} dark={dark} assumptions={config.assumptions}>
+              <CalculatorInputs
+                key={`${sessionKey}-${resetCount}`}
+                config={config}
+                inputs={inputs}
+                update={update}
+                reset={reset}
+                dark={dark}
+                histories={session?.histories}
+                updateHistory={updateHistory}
+              />
+            </CalculatorResults>
+            {type === 'mortgage' && <MortgageComparison inputs={inputs} currentResult={result} dark={dark} />}
+            <CalculatorSchedule key={type} type={type} rows={result.schedule} periodsPerYear={result.periodsPerYear} />
+            <GlassSurface as="footer" className="footer">
+              <span>Money2Bank</span>
+              <a href={type === 'mortgage' || type === 'loan'
+                ? 'https://www.consumerfinance.gov/ask-cfpb/how-do-mortgage-lenders-calculate-monthly-payments-en-1965/'
+                : 'https://www.investor.gov/financial-tools-calculators/calculators/compound-interest-calculator'}
+                target="_blank" rel="noreferrer">
+                {type === 'mortgage' || type === 'loan' ? 'About fixed-rate payments' : 'About compound interest'} <ArrowUpRight size={14} />
+              </a>
+            </GlassSurface>
+          </main>
+        </div>
+      </div>
+    </GlassThemeProvider>
   );
 }
 
