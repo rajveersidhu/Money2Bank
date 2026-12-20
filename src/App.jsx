@@ -183,7 +183,7 @@ function App() {
           </div>
         </GlassSurface>
         <main id="main-content" className="main-content" tabIndex={-1}>
-          <div className="page-heading" key={type}>
+          <div className="page-heading" key={`heading-${type}`}>
             <span className="page-icon glass-control"><GlassFinish /><Icon size={26} strokeWidth={1.8} /></span>
             <div>
               <h1>{config.label} calculator</h1>
