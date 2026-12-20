@@ -16,7 +16,7 @@ function fixedPayment(principal, rate, periods) {
 export function amortize({
   principal, annualRate, years, months = years * monthsPerYear,
   frequency = 'monthly', compounding = 'monthly',
-  extra = 0, lumpSum = 0, lumpYear = 1,
+  extra = 0, lumpSum = 0, lumpYear = 1, trackBalances = false,
 }) {
   const periodsPerYear = frequency === 'monthly' ? monthsPerYear : 26;
   const compoundsPerYear = compounding === 'semiannual' ? 2 : monthsPerYear;
@@ -27,6 +27,7 @@ export function amortize({
   const periodRate = periodicRate(annualRate, compoundsPerYear, periodsPerYear);
   const maxPeriods = Math.round(months * periodsPerYear / monthsPerYear);
   const schedule = [];
+  const paymentBalances = trackBalances ? [principal] : undefined;
   let balance = principal;
   let periods = 0;
   let totalInterest = 0;
@@ -41,6 +42,7 @@ export function amortize({
     // The last scheduled payment settles any floating-point residue.
     const remaining = balance - payable;
     balance = periods === maxPeriods || toCents(remaining) <= 0 ? 0 : remaining;
+    paymentBalances?.push(toDollars(toCents(balance)));
     totalInterest += interest;
 
     if (periods % periodsPerYear === 0 || balance === 0) {
@@ -66,7 +68,8 @@ export function amortize({
   return {
     principal, payment, totalInterest: toDollars(lastInterestCents),
     totalPaid: toDollars(toCents(principal) + lastInterestCents),
-    periods, periodsPerYear, schedule,
+    periods, periodsPerYear, schedule, paymentBalances,
+    recurringPayment: principal > 0 ? Math.min(payment + extra, principal * (1 + periodRate)) : 0,
   };
 }
 
@@ -80,7 +83,7 @@ export function calculateMortgage(inputs) {
   };
   const result = amortize({
     ...terms, extra: inputs.extraPayment, lumpSum: inputs.oneTimePayment,
-    lumpYear: inputs.oneTimePaymentYear,
+    lumpYear: inputs.oneTimePaymentYear, trackBalances: true,
   });
   const baseline = inputs.extraPayment || inputs.oneTimePayment ? amortize(terms) : result;
   return {
@@ -88,6 +91,17 @@ export function calculateMortgage(inputs) {
     interestSaved: toDollars(Math.max(0, toCents(baseline.totalInterest) - toCents(result.totalInterest))),
     periodsSaved: baseline.periods - result.periods,
   };
+}
+
+export function balanceAt(points, year) {
+  let first = 0;
+  let last = points.length - 1;
+  while (first < last) {
+    const middle = Math.ceil((first + last) / 2);
+    if (points[middle].x <= year) first = middle;
+    else last = middle - 1;
+  }
+  return points[first].y;
 }
 
 export function calculateLoan(inputs) {

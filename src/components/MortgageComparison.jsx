@@ -1,21 +1,40 @@
 import { GlassSurface } from './ui/GlassSurface.jsx';
 import MotionValue from './ui/MotionValue.jsx';
-import { lazy, memo, Suspense } from 'react';
+import { lazy, memo, Suspense, useMemo, useState } from 'react';
 import { ChartNoAxesCombined, Columns3 } from 'lucide-react';
-import { calculateMortgage } from '../utils/calculations.js';
+import { balanceAt, calculateMortgage } from '../utils/calculations.js';
 import { mortgageFrequencies } from '../utils/calculators.js';
 import { formatMoney, formatPayoffDifference, formatPayoffTime } from '../utils/formatters.js';
+import CalculatorSlider from './ui/CalculatorSlider.jsx';
 
 const Chart = lazy(() => import('./charts/ChartWrapper.jsx'));
 const patterns = ['solid', 'dashed', 'dotted'];
 
+function BalanceAtTime({ series }) {
+  const years = useMemo(() => [...new Set(series.flatMap(({ points }) => points.map(({ x }) => x)))].sort((a, b) => a - b), [series]);
+  const [position, setPosition] = useState(0);
+  const index = Math.min(position, years.length - 1);
+  const label = (at) => at === 0 ? 'Start' : `Year ${Number(years[at].toFixed(2))}`;
+
+  return (
+    <div className="balance-time">
+      <div className="field-top">
+        <span>Compare balances at</span><strong>{label(index)}</strong>
+      </div>
+      <CalculatorSlider label="Compare balances at" formatValue={label} value={index} min={0} max={years.length - 1} step={1} onChange={setPosition} />
+      <dl className="balance-readout" aria-live="polite" aria-atomic="true">
+        {series.map(({ name, points }) => (
+          <div key={name}><dt>{name}</dt><dd>{formatMoney(balanceAt(points, years[index]), true)}</dd></div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 function MortgageBalanceChart({ scenarios, selectedFrequency, dark }) {
   const endYear = Math.max(...scenarios.map(({ result }) => result.periods / result.periodsPerYear));
   const series = scenarios.map(({ label, frequency, pattern, result }) => {
-    const points = [
-      { x: 0, y: result.principal },
-      ...result.schedule.map(({ period, balance }) => ({ x: period / result.periodsPerYear, y: balance })),
-    ];
+    const points = result.paymentBalances.map((y, period) => ({ x: period / result.periodsPerYear, y }));
     const payoffYear = points.at(-1).x;
     if (payoffYear < endYear) points.push({ x: endYear, y: 0 });
     return { name: label, points, pattern, selected: frequency === selectedFrequency };
@@ -27,18 +46,22 @@ function MortgageBalanceChart({ scenarios, selectedFrequency, dark }) {
         <span className="section-icon"><ChartNoAxesCombined size={18} aria-hidden="true" /></span>
         <div>
           <h2 id="mortgage-balance-title">Remaining mortgage balance</h2>
-          {endYear > 0 && <p>Point or tap along the chart to compare balances at the same time.</p>}
+          {endYear > 0 && <p>Use the chart or time slider to compare balances after the latest payment at the same date.</p>}
         </div>
       </div>
       {endYear > 0 ? (
-        <Suspense fallback={<p className="chart-canvas">Loading chart…</p>}>
-          <Chart
-            series={series}
-            dark={dark}
-            fill={false}
-            label="Remaining mortgage balance over time for monthly, biweekly, and accelerated biweekly payments."
-          />
-        </Suspense>
+        <>
+          <Suspense fallback={<p className="chart-canvas">Loading chart…</p>}>
+            <Chart
+              series={series}
+              dark={dark}
+              fill={false}
+              stepped="before"
+              label="Remaining mortgage balance over time for monthly, biweekly, and accelerated biweekly payments. Exact balances are available with the time slider."
+            />
+          </Suspense>
+          <BalanceAtTime series={series} />
+        </>
       ) : <p className="mortgage-balance-empty">There’s no remaining balance for this mortgage.</p>}
     </GlassSurface>
   );
@@ -54,6 +77,7 @@ export default memo(function MortgageComparison({ inputs, currentResult, dark })
   }));
   const monthly = scenarios[0].result;
   const hasBalance = monthly.periods > 0;
+  const withExtra = hasBalance && inputs.extraPayment > 0;
   // Equal displayed interest amounts share the highlight. Payoff uses elapsed time before rounding.
   const lowestInterest = formatMoney(Math.min(...scenarios.map(({ result }) => result.totalInterest)), true);
   const fastestPayoff = Math.min(...scenarios.map(({ result }) => result.periods / result.periodsPerYear));
@@ -72,12 +96,13 @@ export default memo(function MortgageComparison({ inputs, currentResult, dark })
             <p>See how payment frequency changes interest costs and payoff time.</p>
           </div>
         </div>
+        <p className="comparison-scroll-hint">Scroll sideways if a column is cut off.</p>
         <div className="table-scroll" tabIndex={0} role="region" aria-label="Mortgage comparison results">
           <table aria-labelledby="comparison-title">
             <thead>
               <tr>
                 <th scope="col">Frequency</th>
-                <th scope="col">Payment</th>
+                <th scope="col">{withExtra ? 'Payment with extras' : 'Payment'}</th>
                 <th scope="col">Total interest</th>
                 <th scope="col">Payoff time</th>
               </tr>
@@ -96,7 +121,13 @@ export default memo(function MortgageComparison({ inputs, currentResult, dark })
                       {label}
                       {selected && <small>Selected</small>}
                     </th>
-                    <td><span className="comparison-amount"><MotionValue value={formatMoney(result.payment, true)} motionOrder={result.payment} /></span></td>
+                    <td>
+                      <span className="comparison-amount"><MotionValue value={formatMoney(result.recurringPayment, true)} motionOrder={result.recurringPayment} /></span>
+                      {withExtra && <>
+                        <small>{formatMoney(result.payment, true)} base</small>
+                        <small>{formatMoney(inputs.extraPayment * result.periodsPerYear, true)} extra per full year</small>
+                      </>}
+                    </td>
                     <td>
                       <span className="comparison-amount"><MotionValue value={interest} motionOrder={result.totalInterest} /></span>
                       {leadsInterest && (
@@ -129,10 +160,13 @@ export default memo(function MortgageComparison({ inputs, currentResult, dark })
             {samePayoff && 'All three options have the same payoff time.'}
           </p>
         )}
-        {inputs.extraPayment > 0 && (
+        {withExtra && (
           <p className="comparison-note">
-            Each option includes {formatMoney(inputs.extraPayment, true)} extra per payment. The total extra paid each year depends on the payment frequency.
+            Each option adds up to {formatMoney(inputs.extraPayment, true)} per payment. The final payment may be smaller.
           </p>
+        )}
+        {hasBalance && inputs.oneTimePayment > 0 && (
+          <p className="comparison-note">The {formatMoney(inputs.oneTimePayment, true)} one-time payment applies at the end of year {inputs.oneTimePaymentYear} if a balance remains.</p>
         )}
       </GlassSurface>
       <MortgageBalanceChart scenarios={scenarios} selectedFrequency={inputs.paymentFrequency} dark={dark} />
