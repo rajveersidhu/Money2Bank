@@ -8,7 +8,7 @@ import CalculatorInputs from './components/ui/CalculatorInputs.jsx';
 import CalculatorResults from './components/CalculatorResults.jsx';
 import MortgageComparison from './components/MortgageComparison.jsx';
 import CalculatorSchedule from './components/CalculatorSchedule.jsx';
-import { useLocalStorage } from './hooks/useLocalStorage.js';
+import { useBrowserStorage } from './hooks/useBrowserStorage.js';
 import { calculators, isCalculator, normalizeInputs, parseScenario, scenarioUrl } from './utils/calculators.js';
 
 const icons = { mortgage: House, loan: Landmark, investment: ChartNoAxesCombined, savings: PiggyBank };
@@ -86,10 +86,10 @@ function ShareButton({ type, inputs }) {
 }
 
 function App() {
-  const [saved, setSaved] = useLocalStorage('money2bank.scenarios.v1', {});
-  const [isDark, setDark] = useLocalStorage('darkMode', false);
+  const [saved, setSaved] = useBrowserStorage('localStorage', 'money2bank.scenarios.v1', {});
+  const [isDark, setDark] = useBrowserStorage('localStorage', 'darkMode', false);
   const [location, setLocation] = useState(readLocation);
-  const [calculatorSessions, setCalculatorSessions] = useState({});
+  const [calculatorSessions, setCalculatorSessions] = useBrowserStorage('sessionStorage', 'money2bank.calculatorSessions.v1', {});
   const [resetCount, setResetCount] = useState(0);
   const { type, scenario, sessionKey } = location;
   const config = calculators[type];

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 
-export function useLocalStorage(key, initialValue) {
+export function useBrowserStorage(storageName, key, initialValue) {
   const [value, setValue] = useState(() => {
     try {
-      const existing = window.localStorage.getItem(key);
+      const existing = window[storageName].getItem(key);
       return existing === null ? initialValue : JSON.parse(existing);
     } catch {
       return initialValue;
@@ -12,11 +12,11 @@ export function useLocalStorage(key, initialValue) {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(key, JSON.stringify(value));
+      window[storageName].setItem(key, JSON.stringify(value));
     } catch {
       // The workspace remains usable when browser storage is unavailable.
     }
-  }, [key, value]);
+  }, [storageName, key, value]);
 
   return [value, setValue];
 }
