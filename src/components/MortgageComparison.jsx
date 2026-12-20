@@ -1,6 +1,6 @@
 import { GlassSurface } from './ui/GlassSurface.jsx';
 import MotionValue from './ui/MotionValue.jsx';
-import { lazy, memo, Suspense, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useMemo, useRef, useState } from 'react';
 import { ChartNoAxesCombined, Columns3 } from 'lucide-react';
 import { balanceAt, calculateMortgage } from '../utils/calculations.js';
 import { mortgageFrequencies } from '../utils/calculators.js';
@@ -32,6 +32,7 @@ function BalanceAtTime({ series }) {
 }
 
 function MortgageBalanceChart({ scenarios, selectedFrequency, dark }) {
+  const card = useRef(null);
   const endYear = Math.max(...scenarios.map(({ result }) => result.periods / result.periodsPerYear));
   const series = scenarios.map(({ label, frequency, pattern, result }) => {
     const points = result.paymentBalances.map((y, period) => ({ x: period / result.periodsPerYear, y }));
@@ -41,7 +42,7 @@ function MortgageBalanceChart({ scenarios, selectedFrequency, dark }) {
   });
 
   return (
-    <GlassSurface className="card visualization mortgage-balance" aria-labelledby="mortgage-balance-title">
+    <GlassSurface ref={card} className="card visualization mortgage-balance" aria-labelledby="mortgage-balance-title">
       <div className="chart-heading">
         <span className="section-icon"><ChartNoAxesCombined size={18} aria-hidden="true" /></span>
         <div>
@@ -53,6 +54,7 @@ function MortgageBalanceChart({ scenarios, selectedFrequency, dark }) {
         <>
           <Suspense fallback={<p className="chart-canvas">Loading chart…</p>}>
             <Chart
+              viewportTarget={card}
               series={series}
               dark={dark}
               fill={false}

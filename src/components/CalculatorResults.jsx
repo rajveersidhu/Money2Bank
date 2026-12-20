@@ -1,6 +1,6 @@
 import { GlassSurface } from './ui/GlassSurface.jsx';
 import MotionValue from './ui/MotionValue.jsx';
-import { createElement, lazy, memo, Suspense } from 'react';
+import { createElement, lazy, memo, Suspense, useRef } from 'react';
 import { ArrowDownRight, ArrowUpRight, CircleDollarSign, Info, Target } from 'lucide-react';
 import { compactMoney, formatMoney, formatDuration, formatPayoffTime } from '../utils/formatters.js';
 
@@ -61,6 +61,7 @@ function MortgageBreakdown({ result, biweekly }) {
 }
 
 const BalanceChart = memo(function BalanceChart({ type, result, inputs, dark }) {
+  const card = useRef(null);
   const isLoan = type === 'loan';
   const starting = isLoan ? result.principal : type === 'investment' ? inputs.initialAmount : inputs.startingBalance;
   const x = (row) => (isLoan ? row.period : row.month) / 12;
@@ -82,11 +83,11 @@ const BalanceChart = memo(function BalanceChart({ type, result, inputs, dark }) 
   }
 
   return (
-    <GlassSurface className="card visualization">
+    <GlassSurface ref={card} className="card visualization">
       <h2>{title}</h2>
       <p>{isLoan ? 'Your estimated balance at the end of each year.' : 'See how your balance changes across the projection.'}</p>
       <Suspense fallback={<p className="chart-canvas">Loading chart…</p>}>
-        <Chart series={series} dark={dark} label={`${title}. Exact values are in the schedule below.`} />
+        <Chart viewportTarget={card} series={series} dark={dark} label={`${title}. Exact values are in the schedule below.`} />
       </Suspense>
     </GlassSurface>
   );

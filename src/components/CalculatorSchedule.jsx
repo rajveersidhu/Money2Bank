@@ -3,6 +3,7 @@ import { memo, useState } from 'react';
 import { CalendarDays, ChevronDown, Download, Printer } from 'lucide-react';
 import { downloadSchedule } from '../utils/exportUtils.js';
 import { formatMoney } from '../utils/formatters.js';
+import { usePrintMode } from '../hooks/usePrintMode.js';
 
 const debtColumns = [
   { key: 'year', label: 'Year' },
@@ -14,6 +15,8 @@ const debtColumns = [
 
 export default memo(function CalculatorSchedule({ type, rows, periodsPerYear = 12 }) {
   const [expanded, setExpanded] = useState(false);
+  const printing = usePrintMode();
+  const visibleRows = expanded || printing ? rows : rows.slice(0, 5);
   const isDebt = type === 'mortgage' || type === 'loan';
   const periodUnit = isDebt ? 'payment' : 'month';
   const columns = isDebt ? debtColumns : [
@@ -46,8 +49,8 @@ export default memo(function CalculatorSchedule({ type, rows, periodsPerYear = 1
           <table>
             <thead><tr>{columns.map(({ key, label }) => <th scope="col" key={key}>{label}</th>)}</tr></thead>
             <tbody>
-              {rows.map((row, index) => (
-                <tr key={row.year} className={!expanded && index >= 5 ? 'print-only-row' : undefined}>
+              {visibleRows.map((row) => (
+                <tr key={row.year}>
                   <th scope="row">
                     Year {row.year}
                     {row.periodCount < periodsPerYear && (
