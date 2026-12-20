@@ -9,6 +9,7 @@ import { formatDollarInput, formatMoney, formatNumber, formatRate, stripDollarPr
 const moneyAmountPattern = /^(\d+(?:,\d+)*)(\.\d{0,2})?$/;
 const moneyDraftPattern = /^(\d+(?:,\d+)*)(\.\d*)?$/;
 const unfinishedGrouping = /^([\d,]+)(\.\d*)?$/;
+const emptyHistory = { undo: [], redo: [] };
 
 function paddingToRemove(input, inputType, previousText) {
   const text = input.value;
@@ -78,13 +79,11 @@ function moneySnapshot(input, padded, value) {
   };
 }
 
-function useFieldDraft(formattedValue, groupMoney, value, onChange) {
+function useFieldDraft(formattedValue, groupMoney, value, onChange, history, setHistory) {
   const inputRef = useRef(null);
   const [draft, setDraft] = useState(null);
-  const [canUndo, setCanUndo] = useState(false);
-  const [canRedo, setCanRedo] = useState(false);
   const beforeEdit = useRef(null);
-  const history = useRef({ undo: [], redo: [] });
+  const { undo, redo } = history;
   const displayedValue = draft?.text ?? formattedValue;
   const padded = draft?.padded;
 
@@ -116,29 +115,22 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange) {
 
     const next = formatMoneyEdit(input, event.nativeEvent.inputType, displayedValue, padded);
     if (displayedValue !== next.text || Boolean(padded) !== Boolean(next.padded)) {
-      const { undo, redo } = history.current;
-      if (previous) {
-        undo.push(previous);
-        if (undo.length > 100) undo.shift();
-        setCanUndo(true);
-      }
-      redo.length = 0;
-      setCanRedo(false);
+      if (previous) setHistory({ undo: [...undo.slice(-99), previous], redo: [] });
+      else if (redo.length) setHistory({ undo, redo: [] });
     }
     return next;
   }
 
   function restoreHistory(isRedo) {
     beforeEdit.current = null;
-    const { undo, redo } = history.current;
-    const snapshot = (isRedo ? redo : undo).pop();
+    const snapshot = (isRedo ? redo : undo).at(-1);
     if (!snapshot) return;
 
     const input = inputRef.current;
-    const otherStack = isRedo ? undo : redo;
-    otherStack.push(moneySnapshot(input, padded, value));
-    setCanUndo(undo.length > 0);
-    setCanRedo(redo.length > 0);
+    const current = moneySnapshot(input, padded, value);
+    setHistory(isRedo
+      ? { undo: [...undo, current], redo: redo.slice(0, -1) }
+      : { undo: undo.slice(0, -1), redo: [...redo, current] });
     setDraft(snapshot);
     if (snapshot.value !== value) onChange(snapshot.value);
     input.focus({ preventScroll: true });
@@ -156,15 +148,15 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange) {
 
   function clearHistory() {
     beforeEdit.current = null;
-    history.current.undo.length = 0;
-    history.current.redo.length = 0;
-    setCanUndo(false);
-    setCanRedo(false);
+    if (undo.length || redo.length) setHistory(emptyHistory);
   }
 
   return {
     inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory,
-    historyActions: { canUndo, canRedo, undoEdit: () => restoreHistory(false), redoEdit: () => restoreHistory(true) },
+    historyActions: {
+      canUndo: undo.length > 0, canRedo: redo.length > 0,
+      undoEdit: () => restoreHistory(false), redoEdit: () => restoreHistory(true),
+    },
   };
 }
 
@@ -193,10 +185,10 @@ function MoneyHistoryButtons({ id, label, actions }) {
   );
 }
 
-function MoneyEntry({ field, value, max, onChange }) {
+function MoneyEntry({ field, value, max, onChange, history, setHistory }) {
   const id = useId();
   const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, historyActions } =
-    useFieldDraft(formatDollarInput(value), true, value, onChange);
+    useFieldDraft(formatDollarInput(value), true, value, onChange, history, setHistory);
   const [showError, setShowError] = useState(false);
   const isDownPayment = field.key === 'downPayment';
   const percent = isDownPayment ? 100 * value / max : null;
@@ -294,12 +286,12 @@ function MoneyEntry({ field, value, max, onChange }) {
   );
 }
 
-function NumericField({ field, value, max, onChange, dark }) {
+function NumericField({ field, value, max, onChange, dark, history, setHistory }) {
   const id = useId();
   const { label, min, step, unit, sliderMax } = field;
   const displayValue = unit === '$' ? formatDollarInput : unit === '%' ? formatRate : formatNumber;
   const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, historyActions } =
-    useFieldDraft(displayValue(value), unit === '$', value, onChange);
+    useFieldDraft(displayValue(value), unit === '$', value, onChange, history, setHistory);
   const [showError, setShowError] = useState(false);
   const rangeLimit = (amount) => Math.min(max, Math.max(sliderMax, Math.ceil(amount)));
   // Keep an expanded range steady while the slider is being adjusted.
@@ -383,7 +375,7 @@ function NumericField({ field, value, max, onChange, dark }) {
   );
 }
 
-export default function CalculatorInputs({ config, inputs, update, reset, dark }) {
+export default function CalculatorInputs({ config, inputs, update, reset, dark, histories, updateHistory }) {
   function field(definition) {
     const Field = definition.step === undefined ? MoneyEntry : NumericField;
     return (
@@ -394,6 +386,8 @@ export default function CalculatorInputs({ config, inputs, update, reset, dark }
         max={fieldMax(definition, inputs)}
         dark={dark}
         onChange={(value) => update(definition.key, value)}
+        history={histories?.[definition.key] ?? emptyHistory}
+        setHistory={(history) => updateHistory(definition.key, history)}
       />
     );
   }

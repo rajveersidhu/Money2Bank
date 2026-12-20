@@ -17,7 +17,9 @@ const order = ['mortgage', 'investment', 'loan', 'savings'];
 function readLocation() {
   const tool = new URLSearchParams(window.location.hash.slice(1)).get('tool');
   const scenario = parseScenario(window.location);
-  return { type: scenario?.type ?? (isCalculator(tool) ? tool : 'mortgage'), scenario };
+  const type = scenario?.type ?? (isCalculator(tool) ? tool : 'mortgage');
+  const sessionKey = scenario ? window.location.href : type;
+  return { type, scenario, sessionKey };
 }
 
 function Sidebar({ active }) {
@@ -87,9 +89,9 @@ function App() {
   const [saved, setSaved] = useLocalStorage('money2bank.scenarios.v1', {});
   const [isDark, setDark] = useLocalStorage('darkMode', false);
   const [location, setLocation] = useState(readLocation);
-  const [sharedDraft, setSharedDraft] = useState(null);
+  const [calculatorSessions, setCalculatorSessions] = useState({});
   const [resetCount, setResetCount] = useState(0);
-  const { type, scenario } = location;
+  const { type, scenario, sessionKey } = location;
   const config = calculators[type];
   const Icon = icons[type];
   const dark = isDark === true;
@@ -97,18 +99,34 @@ function App() {
   useEffect(() => {
     function onHashChange() {
       setLocation(readLocation());
-      setSharedDraft(null);
     }
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  const inputs = normalizeInputs(type, sharedDraft ?? scenario?.data ?? saved?.[type]);
+  const session = calculatorSessions[sessionKey];
+  const inputs = normalizeInputs(type, session?.sharedInputs ?? scenario?.data ?? saved?.[type]);
   const result = config.calculate(inputs);
 
   function saveInputs(next) {
-    if (scenario) setSharedDraft(next);
-    else setSaved((previous) => ({ ...previous, [type]: next }));
+    if (scenario) {
+      setCalculatorSessions((previous) => ({
+        ...previous,
+        [sessionKey]: { ...previous[sessionKey], sharedInputs: next },
+      }));
+    } else {
+      setSaved((previous) => ({ ...previous, [type]: next }));
+    }
+  }
+
+  function updateHistory(field, history) {
+    setCalculatorSessions((previous) => {
+      const previousSession = previous[sessionKey];
+      return {
+        ...previous,
+        [sessionKey]: { ...previousSession, histories: { ...previousSession?.histories, [field]: history } },
+      };
+    });
   }
 
   function update(key, value) {
@@ -116,7 +134,11 @@ function App() {
   }
 
   function reset() {
-    saveInputs(config.defaults);
+    setCalculatorSessions((previous) => ({
+      ...previous,
+      [sessionKey]: scenario ? { sharedInputs: config.defaults } : {},
+    }));
+    if (!scenario) saveInputs(config.defaults);
     setResetCount((count) => count + 1);
   }
 
@@ -150,7 +172,16 @@ function App() {
             </div>
             {scenario && <p className="shared-message">Shared scenario · Edits here stay separate from your saved inputs.</p>}
             <CalculatorResults type={type} inputs={inputs} result={result} dark={dark} assumptions={config.assumptions}>
-              <CalculatorInputs key={`${type}-${resetCount}-${scenario?.type ?? ''}`} config={config} inputs={inputs} update={update} reset={reset} dark={dark} />
+              <CalculatorInputs
+                key={`${sessionKey}-${resetCount}`}
+                config={config}
+                inputs={inputs}
+                update={update}
+                reset={reset}
+                dark={dark}
+                histories={session?.histories}
+                updateHistory={updateHistory}
+              />
             </CalculatorResults>
             {type === 'mortgage' && <MortgageComparison inputs={inputs} currentResult={result} dark={dark} />}
             <CalculatorSchedule key={type} type={type} rows={result.schedule} periodsPerYear={result.periodsPerYear} />
