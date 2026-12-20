@@ -1,17 +1,18 @@
 import { GlassSurface } from './ui/GlassSurface.jsx';
 import MotionValue from './ui/MotionValue.jsx';
-import { lazy, memo, Suspense, useMemo, useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { ChartNoAxesCombined, Columns3 } from 'lucide-react';
 import { balanceAt, calculateMortgage } from '../utils/calculations.js';
 import { mortgageFrequencies } from '../utils/calculators.js';
 import { formatMoney, formatPayoffDifference, formatPayoffTime } from '../utils/formatters.js';
 import CalculatorSlider from './ui/CalculatorSlider.jsx';
+import ChartFrame from './charts/ChartFrame.jsx';
+import MortgageChartPlot from './charts/MortgageChartPlot.jsx';
 
-const Chart = lazy(() => import('./charts/ChartWrapper.jsx'));
 const patterns = ['solid', 'dashed', 'dotted'];
+const chartLabel = 'Remaining mortgage balance over time for monthly, biweekly, and accelerated biweekly payments. Exact balances are available with the time slider.';
 
-function BalanceAtTime({ series }) {
-  const years = useMemo(() => [...new Set(series.flatMap(({ points }) => points.map(({ x }) => x)))].sort((a, b) => a - b), [series]);
+function BalanceAtTime({ series, years }) {
   const [position, setPosition] = useState(0);
   const index = Math.min(position, years.length - 1);
   const label = (at) => at === 0 ? 'Start' : `Year ${Number(years[at].toFixed(2))}`;
@@ -40,6 +41,7 @@ function MortgageBalanceChart({ scenarios, selectedFrequency, dark }) {
     if (payoffYear < endYear) points.push({ x: endYear, y: 0 });
     return { name: label, points, pattern, selected: frequency === selectedFrequency };
   });
+  const years = [...new Set(series.flatMap(({ points }) => points.map(({ x }) => x)))].sort((a, b) => a - b);
 
   return (
     <GlassSurface ref={card} className="card visualization mortgage-balance" aria-labelledby="mortgage-balance-title">
@@ -52,17 +54,10 @@ function MortgageBalanceChart({ scenarios, selectedFrequency, dark }) {
       </div>
       {endYear > 0 ? (
         <>
-          <Suspense fallback={<p className="chart-canvas">Loading chart…</p>}>
-            <Chart
-              viewportTarget={card}
-              series={series}
-              dark={dark}
-              fill={false}
-              stepped="before"
-              label="Remaining mortgage balance over time for monthly, biweekly, and accelerated biweekly payments. Exact balances are available with the time slider."
-            />
-          </Suspense>
-          <BalanceAtTime series={series} />
+          <ChartFrame viewportTarget={card} series={series} label={chartLabel}>
+            {(printing) => <MortgageChartPlot series={series} years={years} dark={dark} label={chartLabel} printing={printing} />}
+          </ChartFrame>
+          <BalanceAtTime series={series} years={years} />
         </>
       ) : <p className="mortgage-balance-empty">There’s no remaining balance for this mortgage.</p>}
     </GlassSurface>
