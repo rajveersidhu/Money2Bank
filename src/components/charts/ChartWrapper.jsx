@@ -2,7 +2,6 @@ import {
   Chart as ChartJS, LinearScale, PointElement, LineElement, Tooltip, Filler,
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
-import { useReducedMotion } from '../../hooks/useReducedMotion.js';
 import { compactMoney, formatMoney } from '../../utils/formatters.js';
 
 ChartJS.register(LinearScale, PointElement, LineElement, Tooltip, Filler);
@@ -42,7 +41,6 @@ const timeGuide = {
 };
 
 export default function ChartWrapper({ series, dark, label, fill = true }) {
-  const reducedMotion = useReducedMotion();
   const axisInk = dark ? '#cccccc' : '#525252';
   const grid = dark ? '#ffffff26' : '#00000019';
   const datasets = series.map(({ name, points, pattern, selected }, index) => {
@@ -88,7 +86,11 @@ export default function ChartWrapper({ series, dark, label, fill = true }) {
           plugins={[timeGuide]}
           options={{
             responsive: true,
-            animation: reducedMotion ? false : { duration: 260, easing: 'easeOutQuart' },
+            resizeDelay: 80,
+            devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+            animation: false,
+            parsing: false,
+            events: ['mousemove', 'mouseout', 'click'],
             maintainAspectRatio: false,
             interaction: { mode: 'nearest', axis: 'x', intersect: false },
             scales: {

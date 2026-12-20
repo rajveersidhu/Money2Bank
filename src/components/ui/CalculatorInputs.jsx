@@ -252,7 +252,7 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory }) {
         <label htmlFor={id}>{field.label}</label>
         {isDownPayment && <span className="down-payment-percent">{formatNumber(percent)}% of home price</span>}
       </div>
-      <span className="numeric-box glass-control" data-liquid-control=""><GlassFinish />
+      <span className="numeric-box glass-control"><GlassFinish />
         <span aria-hidden="true">$</span>
         <input
           ref={inputRef}
@@ -308,7 +308,7 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory }) {
   );
 }
 
-function NumericField({ field, value, max, onChange, dark, history, setHistory }) {
+function NumericField({ field, value, max, onChange, history, setHistory }) {
   const id = useId();
   const { label, min, step, unit, sliderMax } = field;
   const displayValue = unit === '$' ? formatDollarInput : unit === '%' ? formatRate : formatNumber;
@@ -348,7 +348,7 @@ function NumericField({ field, value, max, onChange, dark, history, setHistory }
     <div className="number-field">
       <div className={unit === '$' ? 'field-top money-field-top' : 'field-top'}>
         <label htmlFor={id}>{label}</label>
-        <span className="numeric-box glass-control" data-liquid-control=""><GlassFinish />
+        <span className="numeric-box glass-control"><GlassFinish />
           {unit === '$' && <span aria-hidden="true">$</span>}
           <input
             ref={inputRef}
@@ -382,7 +382,6 @@ function NumericField({ field, value, max, onChange, dark, history, setHistory }
         max={upper}
         step={step}
         value={value}
-        dark={dark}
         onChange={(amount) => {
           clearHistory();
           setDraft(null);
@@ -397,7 +396,7 @@ function NumericField({ field, value, max, onChange, dark, history, setHistory }
   );
 }
 
-export default function CalculatorInputs({ config, inputs, update, reset, dark, histories, updateHistory }) {
+export default function CalculatorInputs({ config, inputs, update, reset, histories, updateHistory }) {
   function field(definition) {
     const Field = definition.step === undefined ? MoneyEntry : NumericField;
     return (
@@ -406,7 +405,6 @@ export default function CalculatorInputs({ config, inputs, update, reset, dark, 
         field={definition}
         value={inputs[definition.key]}
         max={fieldMax(definition, inputs)}
-        dark={dark}
         onChange={(value) => update(definition.key, value)}
         history={histories?.[definition.key] ?? emptyHistory}
         setHistory={(history) => updateHistory(definition.key, history)}
@@ -427,7 +425,7 @@ export default function CalculatorInputs({ config, inputs, update, reset, dark, 
       {config.choice && (
         <label className="rate-choice">
           <span>{config.choice.label}</span>
-          <span className="glass-control rate-select" data-liquid-control="">
+          <span className="glass-control rate-select">
             <GlassFinish />
             <select value={inputs[config.choice.key]} onChange={(event) => update(config.choice.key, event.target.value)}>
               {config.choice.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -439,7 +437,7 @@ export default function CalculatorInputs({ config, inputs, update, reset, dark, 
         <>
           <PaymentFrequency value={inputs.paymentFrequency} onChange={(value) => update('paymentFrequency', value)} />
           <details className="advanced">
-            <summary className="glass-control" data-liquid-control=""><GlassFinish interactive /><SlidersHorizontal size={16} /> Extra payment options <ChevronDown size={16} className="disclosure-icon" /></summary>
+            <summary className="glass-control"><GlassFinish interactive /><SlidersHorizontal size={16} /> Extra payment options <ChevronDown size={16} className="disclosure-icon" /></summary>
             <div className="advanced-fields">
               {config.extraFields.filter(({ key }) => key !== 'oneTimePaymentYear' || inputs.oneTimePayment > 0).map(field)}
             </div>
