@@ -440,6 +440,7 @@ async function createRuntime() {
     return true
   }
   alive = setUp()
+  if (!alive) throw new Error('The glass context was lost during setup')
 
   /** Uploads a layer into its texture (made on first use), the backdrop with its mipmaps for the blur. */
   function upload(tex: WebGLTexture | null, unit: number, layer: HTMLCanvasElement, mipmapped: boolean) {

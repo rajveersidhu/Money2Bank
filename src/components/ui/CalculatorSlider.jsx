@@ -23,7 +23,7 @@ function NativeSlider({ label, formatValue, min, max, step, value, onChange }) {
 const LiquidRange = lazy(async () => {
   try {
     const { getGlassRuntime } = await import('../../vendor/liquid-glass/controls/glass/runtime');
-    getGlassRuntime();
+    await getGlassRuntime();
     return await import('./LiquidRange.jsx');
   } catch {
     return { default: NativeSlider };
