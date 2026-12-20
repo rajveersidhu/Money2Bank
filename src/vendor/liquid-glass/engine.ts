@@ -261,7 +261,7 @@ export type GlassView = {
   button?: boolean
   /** With `button`: the element a press must land in, when it is not the glass's host. */
   pressArea?: Element
-  /** Let the owner light this button after a touch is confirmed, instead of on pointerdown. */
+  /** Skip touch-down lighting for this view. The owner can still light a confirmed tap. */
   deferTouchPress?: boolean
   /**
    * `false`: this surface does not take the engine's light around a choice pressed in it (see the

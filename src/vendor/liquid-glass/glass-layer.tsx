@@ -186,7 +186,7 @@ export type GlassLayerProps = {
   disabled?: boolean
   /** Swell on hover and grow when pressed (default). `false` keeps the glass still under the pointer. */
   swell?: boolean
-  /** On touch, wait for a click before lighting the glass so a scroll cannot start the effect. */
+  /** Keep touch-down from lighting the glass during a scroll. Buttons still light on click. */
   deferTouchPress?: boolean
   /**
    * Change it (a counter) and the glass answers once: it swells as if hovered and pressed for a
