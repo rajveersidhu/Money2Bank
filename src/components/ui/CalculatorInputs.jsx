@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, RotateCcw, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { fieldMax } from '../../utils/calculators.js';
 import { GlassButton, GlassFinish, GlassSurface } from './GlassSurface.jsx';
 import CalculatorSlider from './CalculatorSlider.jsx';
@@ -78,9 +78,10 @@ function moneySnapshot(input, padded, value) {
   };
 }
 
-function useFieldDraft(formattedValue, groupMoney, value) {
+function useFieldDraft(formattedValue, groupMoney, value, onChange) {
   const inputRef = useRef(null);
   const [draft, setDraft] = useState(null);
+  const [canUndo, setCanUndo] = useState(false);
   const beforeEdit = useRef(null);
   const history = useRef({ undo: [], redo: [] });
   const displayedValue = draft?.text ?? formattedValue;
@@ -118,40 +119,70 @@ function useFieldDraft(formattedValue, groupMoney, value) {
       undo.push(previous);
       if (undo.length > 100) undo.shift();
       redo.length = 0;
+      setCanUndo(true);
     }
     return next;
   }
 
-  function restoreEdit(event) {
-    if (!groupMoney || (!event.metaKey && !event.ctrlKey) || event.altKey || event.nativeEvent.isComposing) return null;
-    const key = event.key.toLowerCase();
-    const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey);
-    if (key !== 'z' && !isRedo) return null;
-
-    event.preventDefault();
+  function restoreHistory(isRedo) {
     beforeEdit.current = null;
     const { undo, redo } = history.current;
     const snapshot = (isRedo ? redo : undo).pop();
-    if (!snapshot) return null;
+    if (!snapshot) return;
+
+    const input = inputRef.current;
     const otherStack = isRedo ? undo : redo;
-    otherStack.push(moneySnapshot(event.currentTarget, padded, value));
+    otherStack.push(moneySnapshot(input, padded, value));
+    setCanUndo(undo.length > 0);
     setDraft(snapshot);
-    return snapshot;
+    if (snapshot.value !== value) onChange(snapshot.value);
+    input.focus({ preventScroll: true });
+  }
+
+  function restoreEdit(event) {
+    if (!groupMoney || (!event.metaKey && !event.ctrlKey) || event.altKey || event.nativeEvent.isComposing) return;
+    const key = event.key.toLowerCase();
+    const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey);
+    if (key !== 'z' && !isRedo) return;
+
+    event.preventDefault();
+    restoreHistory(isRedo);
   }
 
   function clearHistory() {
     beforeEdit.current = null;
     history.current.undo.length = 0;
     history.current.redo.length = 0;
+    setCanUndo(false);
   }
 
-  return { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory };
+  return {
+    inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory,
+    canUndo, undoEdit: () => restoreHistory(false),
+  };
+}
+
+function MoneyUndoButton({ id, label, canUndo, onUndo }) {
+  return (
+    <button
+      type="button"
+      className="money-undo"
+      aria-label={`Undo edit to ${label.toLowerCase()}`}
+      aria-controls={id}
+      disabled={!canUndo}
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={onUndo}
+    >
+      <Undo2 size={15} aria-hidden="true" />
+      Undo
+    </button>
+  );
 }
 
 function MoneyEntry({ field, value, max, onChange }) {
   const id = useId();
-  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory } =
-    useFieldDraft(formatDollarInput(value), true, value);
+  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, canUndo, undoEdit } =
+    useFieldDraft(formatDollarInput(value), true, value, onChange);
   const [showError, setShowError] = useState(false);
   const isDownPayment = field.key === 'downPayment';
   const percent = isDownPayment ? 100 * value / max : null;
@@ -211,8 +242,7 @@ function MoneyEntry({ field, value, max, onChange }) {
             else applyAmount(entry.amount);
           }}
           onKeyDown={(event) => {
-            const snapshot = restoreEdit(event);
-            if (snapshot && snapshot.value !== value) onChange(snapshot.value);
+            restoreEdit(event);
             if (event.key === 'Enter') event.currentTarget.blur();
             if (event.key === 'Escape') {
               clearHistory();
@@ -221,6 +251,7 @@ function MoneyEntry({ field, value, max, onChange }) {
             }
           }}
         />
+        <MoneyUndoButton id={id} label={field.label} canUndo={canUndo} onUndo={undoEdit} />
       </span>
       {error
         ? <p id={`${id}-hint`} className="money-error" role="alert">{error} The estimate uses the last valid amount.</p>
@@ -253,8 +284,8 @@ function NumericField({ field, value, max, onChange, dark }) {
   const id = useId();
   const { label, min, step, unit, sliderMax } = field;
   const displayValue = unit === '$' ? formatDollarInput : unit === '%' ? formatRate : formatNumber;
-  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory } =
-    useFieldDraft(displayValue(value), unit === '$', value);
+  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, canUndo, undoEdit } =
+    useFieldDraft(displayValue(value), unit === '$', value, onChange);
   const [showError, setShowError] = useState(false);
   const rangeLimit = (amount) => Math.min(max, Math.max(sliderMax, Math.ceil(amount)));
   // Keep an expanded range steady while the slider is being adjusted.
@@ -302,8 +333,7 @@ function NumericField({ field, value, max, onChange, dark }) {
             onChange={(event) => applyDraft(readEdit(event))}
             onBlur={() => { if (draft !== null) applyDraft(draft, true); }}
             onKeyDown={(event) => {
-              const snapshot = restoreEdit(event);
-              if (snapshot && snapshot.value !== value) onChange(snapshot.value);
+              restoreEdit(event);
               if (event.key === 'Enter') event.currentTarget.blur();
               if (event.key === 'Escape') {
                 clearHistory();
@@ -312,6 +342,7 @@ function NumericField({ field, value, max, onChange, dark }) {
               }
             }}
           />
+          {unit === '$' && <MoneyUndoButton id={id} label={label} canUndo={canUndo} onUndo={undoEdit} />}
           {unit && unit !== '$' && <span aria-hidden="true">{unit}</span>}
         </span>
       </div>
