@@ -170,8 +170,8 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange) {
 
 function MoneyHistoryButtons({ id, label, actions }) {
   const buttons = [
-    ['Undo', <Undo2 size={15} aria-hidden="true" />, actions.canUndo, actions.undoEdit],
-    ['Redo', <Redo2 size={15} aria-hidden="true" />, actions.canRedo, actions.redoEdit],
+    ['Undo', <Undo2 size={20} aria-hidden="true" />, actions.canUndo, actions.undoEdit],
+    ['Redo', <Redo2 size={20} aria-hidden="true" />, actions.canRedo, actions.redoEdit],
   ];
   return (
     <span className="money-history">
@@ -187,7 +187,6 @@ function MoneyHistoryButtons({ id, label, actions }) {
           onClick={action}
         >
           {icon}
-          {name}
         </button>
       ))}
     </span>

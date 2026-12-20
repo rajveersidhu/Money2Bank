@@ -207,16 +207,13 @@ h1 { font-size: clamp(29px, 3.05vw, 45px); line-height: 1.1; letter-spacing: -.0
     flex: none;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0 4px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
     border: 0;
     border-radius: 7px;
     background: transparent;
     color: var(--ink);
-    font-size: 11px;
-    font-weight: 670;
     touch-action: manipulation;
   }
   .money-history-button:active { background: var(--accent-soft); }
