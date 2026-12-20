@@ -69,28 +69,89 @@ function formatMoneyEdit(input, inputType, previousText, wasPadded) {
   };
 }
 
-function useFieldDraft(formattedValue, groupMoney) {
+function moneySnapshot(input, padded, value) {
+  return {
+    text: input.value,
+    padded,
+    value,
+    selection: [input.selectionStart, input.selectionEnd, input.selectionDirection],
+  };
+}
+
+function useFieldDraft(formattedValue, groupMoney, value) {
   const inputRef = useRef(null);
   const [draft, setDraft] = useState(null);
+  const beforeEdit = useRef(null);
+  const history = useRef({ undo: [], redo: [] });
   const displayedValue = draft?.text ?? formattedValue;
+  const padded = draft?.padded;
 
   useLayoutEffect(() => {
     const input = inputRef.current;
     if (draft?.selection && document.activeElement === input) input.setSelectionRange(...draft.selection);
   }, [draft]);
 
+  useLayoutEffect(() => {
+    if (!groupMoney) return;
+    const input = inputRef.current;
+    // Capture the original selection before the browser inserts or deletes text.
+    function recordBeforeEdit(event) {
+      if (event.isComposing || event.inputType?.startsWith('history')) {
+        beforeEdit.current = null;
+        return;
+      }
+      beforeEdit.current = moneySnapshot(input, padded, value);
+    }
+    input.addEventListener('beforeinput', recordBeforeEdit);
+    return () => input.removeEventListener('beforeinput', recordBeforeEdit);
+  }, [groupMoney, padded, value]);
+
   function readEdit(event) {
     const input = event.currentTarget;
+    const previous = beforeEdit.current;
+    beforeEdit.current = null;
     if (!groupMoney || event.nativeEvent.isComposing) return { text: input.value };
-    return formatMoneyEdit(input, event.nativeEvent.inputType, displayedValue, draft?.padded);
+
+    const next = formatMoneyEdit(input, event.nativeEvent.inputType, displayedValue, padded);
+    if (previous && (previous.text !== next.text || Boolean(previous.padded) !== Boolean(next.padded))) {
+      const { undo, redo } = history.current;
+      undo.push(previous);
+      if (undo.length > 100) undo.shift();
+      redo.length = 0;
+    }
+    return next;
   }
 
-  return { inputRef, draft, setDraft, displayedValue, readEdit };
+  function restoreEdit(event) {
+    if (!groupMoney || (!event.metaKey && !event.ctrlKey) || event.altKey || event.nativeEvent.isComposing) return null;
+    const key = event.key.toLowerCase();
+    const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey);
+    if (key !== 'z' && !isRedo) return null;
+
+    event.preventDefault();
+    beforeEdit.current = null;
+    const { undo, redo } = history.current;
+    const snapshot = (isRedo ? redo : undo).pop();
+    if (!snapshot) return null;
+    const otherStack = isRedo ? undo : redo;
+    otherStack.push(moneySnapshot(event.currentTarget, padded, value));
+    setDraft(snapshot);
+    return snapshot;
+  }
+
+  function clearHistory() {
+    beforeEdit.current = null;
+    history.current.undo.length = 0;
+    history.current.redo.length = 0;
+  }
+
+  return { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory };
 }
 
 function MoneyEntry({ field, value, max, onChange }) {
   const id = useId();
-  const { inputRef, draft, setDraft, displayedValue, readEdit } = useFieldDraft(formatDollarInput(value), true);
+  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory } =
+    useFieldDraft(formatDollarInput(value), true, value);
   const [showError, setShowError] = useState(false);
   const isDownPayment = field.key === 'downPayment';
   const percent = isDownPayment ? 100 * value / max : null;
@@ -150,8 +211,11 @@ function MoneyEntry({ field, value, max, onChange }) {
             else applyAmount(entry.amount);
           }}
           onKeyDown={(event) => {
+            const snapshot = restoreEdit(event);
+            if (snapshot && snapshot.value !== value) onChange(snapshot.value);
             if (event.key === 'Enter') event.currentTarget.blur();
             if (event.key === 'Escape') {
+              clearHistory();
               setDraft(null);
               setShowError(false);
             }
@@ -172,7 +236,10 @@ function MoneyEntry({ field, value, max, onChange }) {
                 className="outlined-button"
                 aria-label={`${preset}% down payment`}
                 aria-pressed={formatNumber(percent) === String(preset)}
-                onClick={() => applyAmount(amount)}
+                onClick={() => {
+                  clearHistory();
+                  applyAmount(amount);
+                }}
               >{preset}%</GlassButton>
             );
           })}
@@ -186,7 +253,8 @@ function NumericField({ field, value, max, onChange, dark }) {
   const id = useId();
   const { label, min, step, unit, sliderMax } = field;
   const displayValue = unit === '$' ? formatDollarInput : unit === '%' ? formatRate : formatNumber;
-  const { inputRef, draft, setDraft, displayedValue, readEdit } = useFieldDraft(displayValue(value), unit === '$');
+  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory } =
+    useFieldDraft(displayValue(value), unit === '$', value);
   const [showError, setShowError] = useState(false);
   const rangeLimit = (amount) => Math.min(max, Math.max(sliderMax, Math.ceil(amount)));
   // Keep an expanded range steady while the slider is being adjusted.
@@ -234,8 +302,11 @@ function NumericField({ field, value, max, onChange, dark }) {
             onChange={(event) => applyDraft(readEdit(event))}
             onBlur={() => { if (draft !== null) applyDraft(draft, true); }}
             onKeyDown={(event) => {
+              const snapshot = restoreEdit(event);
+              if (snapshot && snapshot.value !== value) onChange(snapshot.value);
               if (event.key === 'Enter') event.currentTarget.blur();
               if (event.key === 'Escape') {
+                clearHistory();
                 setDraft(null);
                 setShowError(false);
               }
@@ -254,6 +325,7 @@ function NumericField({ field, value, max, onChange, dark }) {
         value={value}
         dark={dark}
         onChange={(amount) => {
+          clearHistory();
           setDraft(null);
           setShowError(false);
           onChange(amount);
