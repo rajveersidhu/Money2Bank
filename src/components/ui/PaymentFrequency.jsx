@@ -43,11 +43,14 @@ export default function PaymentFrequency({ value, onChange }) {
     if (drag.index === null) {
       const dx = Math.abs(event.clientX - drag.x);
       if (dx < 8 || dx <= Math.abs(event.clientY - drag.y)) return;
+      const { left, width } = group.getBoundingClientRect();
+      drag.left = left;
+      drag.width = width;
       group.setPointerCapture(event.pointerId);
+      group.setAttribute('data-dragging', '');
     }
-    const { left, width } = group.getBoundingClientRect();
     const count = mortgageFrequencies.length;
-    const index = Math.max(0, Math.min(count - 1, Math.floor((event.clientX - left) / width * count)));
+    const index = Math.max(0, Math.min(count - 1, Math.floor((event.clientX - drag.left) / drag.width * count)));
     if (index === drag.index) return;
     drag.index = index;
     group.style.setProperty('--frequency-preview', index);
@@ -58,6 +61,7 @@ export default function PaymentFrequency({ value, onChange }) {
     if (drag?.id !== event.pointerId) return;
     const group = event.currentTarget;
     gesture.current = null;
+    group.removeAttribute('data-dragging');
     group.style.removeProperty('--frequency-preview');
     if (drag.index !== null && event.type === 'pointerup') {
       choose(group.querySelectorAll('[role="radio"]')[drag.index], mortgageFrequencies[drag.index][0]);
@@ -78,6 +82,7 @@ export default function PaymentFrequency({ value, onChange }) {
           onPointerMove={moveDrag}
           onPointerUp={finishDrag}
           onPointerCancel={finishDrag}
+          onLostPointerCapture={(event) => { if (event.target === event.currentTarget) finishDrag(event); }}
           onPointerLeave={(event) => { if (gesture.current?.index === null) finishDrag(event); }}
         >
           <span className="frequency-highlight" aria-hidden="true" />

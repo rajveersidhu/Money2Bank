@@ -34,7 +34,10 @@ export default function CalculatorSlider({ label, formatValue, min, max, step, v
     if (gesture?.id !== event.pointerId) return;
     const dx = Math.abs(event.clientX - gesture.x);
     if (!gesture.moved && dx < Math.max(6, Math.abs(event.clientY - gesture.y))) return;
-    gesture.moved = true;
+    if (!gesture.moved) {
+      gesture.moved = true;
+      event.currentTarget.setAttribute('data-dragging', '');
+    }
     updateTouch(event.clientX, gesture);
   }
 
@@ -43,6 +46,7 @@ export default function CalculatorSlider({ label, formatValue, min, max, step, v
     if (gesture?.id !== event.pointerId) return;
     if (event.type === 'pointerup' && !gesture.moved && !gesture.fromThumb &&
         Math.abs(event.clientY - gesture.y) < 6) updateTouch(event.clientX, gesture);
+    event.currentTarget.removeAttribute('data-dragging');
     touch.current = null;
   }
 
