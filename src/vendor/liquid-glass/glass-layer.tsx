@@ -697,6 +697,7 @@ export function GlassLayer({
       ctx,
       dirty: true,
       visible: false,
+      deferFirstPaint: flatBackdrop,
       // What this glass is, for the light of a press (see GLOW in engine.ts): one that swells is a
       // button and takes the flash of a press; one that holds still (a card) is a surface.
       button: swell,
@@ -1200,6 +1201,7 @@ export function GlassLayer({
       drawn: () => {
         if (ready) return
         ready = true
+        view.deferFirstPaint = false
         host.dataset.glassReady = ''
       },
       lost: () => {

@@ -485,6 +485,7 @@ async function createRuntime() {
     wake()
   })
 
+  // Prepare the next controls just below the screen before their first reveal on a swipe.
   const io = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       for (const v of views) {
@@ -495,7 +496,7 @@ async function createRuntime() {
       }
     }
     wake()
-  })
+  }, { rootMargin: '0px 0px 320px 0px' })
   // Theme switches anywhere re-render every view.
   const themeChanged = () => {
     views.forEach((v) => (v.dirty = true))

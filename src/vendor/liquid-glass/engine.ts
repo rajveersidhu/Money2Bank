@@ -237,6 +237,8 @@ export type GlassView = {
   lens: (refresh: boolean) => GlassLens | null
   /** The first frame reached the canvas. */
   drawn?: () => void
+  /** The CSS surface can display until the first canvas paint after page scrolling settles. */
+  deferFirstPaint?: boolean
   /** The GPU context is gone: return to the plain CSS look. */
   lost: () => void
   /**
@@ -2639,11 +2641,23 @@ function createEngine(): GlassEngine | null {
     return (x1 - x0) * (y1 - y0) < SHOWN.most * devW * devH ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null
   }
 
+  const pageScrollPaint = { after: 0, timer: 0 }
   /**
    * `kept`: nothing asked for this frame but a picture of the surroundings on its way to the next: the page's picture is kept, whatever its age.
    * `lightOnly`: only the light moved; the page's picture is kept too while the pointer is not near (POINTER_NEAR).
    */
   const draw = (v: GlassView, refresh: boolean, repaint: boolean, read?: GlassLens | null, kept = false, lightOnly = false) => {
+    const wait = v.deferFirstPaint ? pageScrollPaint.after - performance.now() : 0
+    if (wait > 0) {
+      v.dirty = true
+      if (!pageScrollPaint.timer) {
+        pageScrollPaint.timer = window.setTimeout(() => {
+          pageScrollPaint.timer = 0
+          wake()
+        }, wait)
+      }
+      return
+    }
     const m = read !== undefined ? read : v.lens(refresh)
     let on = shown.get(v)
     if (!on) shown.set(v, (on = { sent: [], box: '' }))
@@ -3261,7 +3275,11 @@ function createEngine(): GlassEngine | null {
     'scroll',
     (e) => {
       const box = e.target instanceof Element ? e.target : null
-      if (!box || !mirrored.size) return
+      if (!box) {
+        pageScrollPaint.after = performance.now() + AROUND_REST
+        return
+      }
+      if (!mirrored.size) return
       if (!scrolling.boxes.has(box)) {
         scrolling.boxes.add(box)
         let b: DOMRect | undefined
@@ -3508,6 +3526,7 @@ function createEngine(): GlassEngine | null {
   window.addEventListener('resize', invalidateAll, { passive: true })
   glCanvas.addEventListener('webglcontextlost', () => {
     dead = true
+    clearTimeout(pageScrollPaint.timer)
     for (const v of views) {
       v.lost()
       v.ctx.clearRect(0, 0, v.canvas.width, v.canvas.height)
