@@ -70,7 +70,7 @@ const options = {
   nominal: "Nominal",
   effective: "Effective (annual yield)",
 };
-const colors = ["#2f6549", "#96602d", "#375987"];
+const colors = ["#244d8e", "#8e4b32", "#46664a"];
 const palettes = {
   monthly: colors[0],
   standardBiweekly: colors[1],
@@ -248,8 +248,8 @@ function drawChart() {
     margin.bottom -
     ((height - margin.top - margin.bottom) * value) / maxValue;
   ctx.font = "11px system-ui";
-  ctx.fillStyle = "#516256";
-  ctx.strokeStyle = "#d8dfd5";
+  ctx.fillStyle = "#46566c";
+  ctx.strokeStyle = "#b7c4d7";
   const compact = new Intl.NumberFormat("en", {
     notation: "compact",
     maximumFractionDigits: 1,
