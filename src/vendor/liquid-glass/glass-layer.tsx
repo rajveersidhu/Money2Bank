@@ -164,6 +164,8 @@ export type GlassLayerProps = {
   blur?: number
   /** Clear glass: CSS selector of the ancestor whose content is refracted (default: the page). */
   backdrop?: string
+  /** Clear glass over a flat surface: use its background colour without capturing the page. */
+  flatBackdrop?: boolean
   /** Clear glass: repaint the backdrop every frame (for animated content behind the glass). */
   live?: boolean
   /**
@@ -512,6 +514,7 @@ export function GlassLayer({
   tint = 0.6,
   blur = 0,
   backdrop,
+  flatBackdrop = false,
   live = false,
   slack = 0,
   except,
@@ -564,6 +567,7 @@ export function GlassLayer({
     if (!canvas || !host || !ctx || !engine) return
 
     const clear = material === 'clear'
+    const flatSurface = clear && flatBackdrop && backdrop ? host.closest(backdrop) : null
     let w = 0
     let h = 0
     let hasDroplet = false
@@ -750,7 +754,7 @@ export function GlassLayer({
         view.grow = scale.x
         const fading = 1 - colorT > 0.004
         colorT = fading ? colorT + (1 - colorT) * Math.min(1, dt * 14) : 1
-        return a || b || c || d || e || greeting || nodding || nodDue || bend > 0 || fading || (clear && live && view.visible)
+        return a || b || c || d || e || greeting || nodding || nodDue || bend > 0 || fading || (clear && !flatBackdrop && live && view.visible)
       },
       lens: (refresh) => {
         if (refresh) {
@@ -786,7 +790,7 @@ export function GlassLayer({
           budSide = lone !== 'beside' ? 0 : buds[0].x < 0 ? -Math.max(0, -w / 2 - (buds[0].x - buds[0].r)) : Math.max(0, buds[0].x + buds[0].r - w / 2)
           // Springs step before shapes are read: one more frame lets the droplet start moving.
           if (hasDroplet !== had) engine.wake()
-          const s = engine.resolveColor(surfaceColorOf(host.parentElement))
+          const s = engine.resolveColor(surfaceColorOf(flatSurface ?? host.parentElement))
           surface = [s[0], s[1], s[2]]
           if (clear) {
             const o = tuneRef.current.optics
@@ -1000,7 +1004,7 @@ export function GlassLayer({
           cursorLight: o?.cursorLight ?? true,
           pointerLight: true,
           // What the rim of clear glass mirrors: the page around it. Tinted glass mirrors nothing.
-          reflection: !clear ? undefined : {
+          reflection: !clear || flatBackdrop ? undefined : {
             height: sh,
             live,
             paint: (around, reach) => {
@@ -1021,6 +1025,7 @@ export function GlassLayer({
                   page.fill = fill
                   back.fillStyle = fill
                   back.fillRect(-padX, -padTop, w + 2 * padX + spare, h + padTop + padBottom)
+                  if (flatBackdrop) return recoloured
                   const root = (backdrop ? host.closest(backdrop) : null) ?? document.body
                   const r = host.getBoundingClientRect()
                   const lx = r.left + (r.width - w) / 2
@@ -1294,7 +1299,7 @@ export function GlassLayer({
       view.repaint = true
       engine.wake()
     }
-    if (clear) addEventListener('scroll', onScroll, { passive: true, capture: true })
+    if (clear && !flatBackdrop) addEventListener('scroll', onScroll, { passive: true, capture: true })
     engine.add(view)
 
     return () => {
@@ -1321,7 +1326,7 @@ export function GlassLayer({
       nodRef.current = null
       unlit()
     }
-  }, [material, backdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, pull])
+  }, [material, backdrop, flatBackdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, pull])
 
   return (
     <>
