@@ -1,6 +1,6 @@
 # Money2Bank
 
-[Open the rebuilt standalone app](https://rajveersidhu.github.io/Money2Bank/). This branch publishes to GitHub Pages. Run `npm run build:pages` to regenerate the `docs/` deployment files.
+[Open Money2Bank](https://money2bank.vercel.app/). This branch publishes the GitHub Pages forwarding page from `docs/`. The forwarding page preserves calculator routes and shared scenario links. Use the [saved-scenario recovery page](https://rajveersidhu.github.io/Money2Bank/saved-scenarios.html) to open inputs saved by the former GitHub Pages version.
 
 Money2Bank is a browser-based suite for exploring mortgage payments, fixed-rate loans, investment growth, and savings goals.
 
@@ -11,7 +11,7 @@ Money2Bank is a browser-based suite for exploring mortgage payments, fixed-rate 
 
 Use the schedule to inspect or export the year-by-year figures as CSV, or print a calculation. Each calculator remembers its inputs in the current browser. Share creates a link with the current inputs, and opening that link leaves the recipient's saved inputs intact.
 
-## Run locally
+## Run the archived calculator locally
 
 Use Node.js 20.19 or later in the 20.x line, or Node.js 22.12 or later.
 

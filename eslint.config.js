@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   globalIgnores(['dist', 'docs/assets']),
   {
-    files: ['release/*.mjs'],
+    files: ['release/*.mjs', 'docs/*.mjs'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.browser },
   },
