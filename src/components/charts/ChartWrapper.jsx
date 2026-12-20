@@ -86,7 +86,8 @@ export default function ChartWrapper({ series, dark, label, fill = true }) {
           plugins={[timeGuide]}
           options={{
             responsive: true,
-            resizeDelay: 80,
+            // A delayed resize can run after navigation has destroyed the chart.
+            resizeDelay: 0,
             devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
             animation: false,
             parsing: false,
