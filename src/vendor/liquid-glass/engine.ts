@@ -2139,7 +2139,7 @@ function createEngine(): GlassEngine | null {
   // Pointer light (LIGHT). `beam` is the pointer that lights: where it is, what it is over
   // and which pointer is held (`id`, -1 = none).
   // Each lit view keeps its own light: how bright (a spring), where on the glass, and why.
-  const beam = { x: 0, y: 0, over: null as EventTarget | null, id: -1 }
+  const beam = { x: 0, y: 0, over: null as EventTarget | null, id: -1, precise: false }
   type Lit = {
     glow: Spring
     /** The light's centre, relative to the lens centre (CSS px). */
@@ -2166,6 +2166,7 @@ function createEngine(): GlassEngine | null {
   /** The pointer is on this glass: inside its body, and on its host (not on something lying over it). */
   const onBlob = (s: Lit) => !!s.blob && Math.abs(beam.x - (s.sx - s.bodyX + s.blob.x)) <= s.blob.hx && Math.abs(beam.y - (s.sy + s.blob.y)) <= s.blob.hy
   const under = (v: GlassView, s: Lit) => {
+    if (v.deferTouchPress && !beam.precise) return false
     if ((Math.abs(beam.x - s.sx) > s.hx || Math.abs(beam.y - s.sy) > s.hy) && !onBlob(s)) return false
     if (s.free) return true
     const host = hostOf(v)
@@ -3377,6 +3378,7 @@ function createEngine(): GlassEngine | null {
       beam.y = e.clientY
       beam.over = e.target
       beam.id = e.pointerId
+      beam.precise = e.pointerType === 'mouse' || e.pointerType === 'pen'
       lightMoved()
     },
     { passive: true, capture: true },
