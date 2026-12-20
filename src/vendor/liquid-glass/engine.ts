@@ -261,6 +261,8 @@ export type GlassView = {
   button?: boolean
   /** With `button`: the element a press must land in, when it is not the glass's host. */
   pressArea?: Element
+  /** Let the owner light this button after a touch is confirmed, instead of on pointerdown. */
+  deferTouchPress?: boolean
   /**
    * `false`: this surface does not take the engine's light around a choice pressed in it (see the
    * rule above GLOW), because it brings that light itself (GlassPopup's lists do) or wants none.
@@ -3396,9 +3398,11 @@ function createEngine(): GlassEngine | null {
       // A choice pressed inside a surface lights that surface around it.
       const choice = e.target instanceof Element ? e.target.closest<HTMLElement>(CHOICES) : null
       const chosen = choice && !choice.matches('[data-disabled], [aria-disabled="true"]') ? choice : null
+      const precise = e.pointerType === 'mouse' || e.pointerType === 'pen'
       let hit: GlassView | null = null
       let hitHost: HTMLElement | null = null
       for (const v of views) {
+        if (v.deferTouchPress && !precise) continue
         const host = hostOf(v)
         if (!host || host.matches(':disabled, [data-disabled], [aria-disabled="true"]')) continue
         if (v.button === true ? !(v.pressArea ?? host).contains(e.target) : !chosen || v.choices === false || !v.visible || !host.contains(chosen)) continue
