@@ -389,6 +389,21 @@ h1 { font-size: clamp(29px, 3.05vw, 45px); line-height: 1.1; letter-spacing: -.0
 .chart-heading { display: flex; gap: 9px; align-items: center; }
 .mortgage-balance { margin-top: 20px; }
 .mortgage-balance .chart-canvas { height: clamp(230px, 28vw, 315px); margin-top: 8px; }
+.mortgage-chart-plot { display: block; width: 100%; height: 100%; }
+.mortgage-chart-hover { position: absolute; inset: 0; pointer-events: none; }
+.mortgage-chart-guide { position: absolute; border-inline-start: 1px dashed var(--subtle); }
+.mortgage-chart-tooltip {
+  position: absolute;
+  top: 10px;
+  width: min(232px, calc(100% - 12px));
+  border-radius: 7px;
+  padding: 8px 10px;
+  background: var(--ink);
+  color: var(--surface-solid);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.mortgage-chart-tooltip strong { display: block; margin-bottom: 3px; }
 .mortgage-balance-empty { color: var(--subtle); font-size: 13px; margin-top: 14px; }
 .balance-time { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
 .balance-readout { display: flex; flex-wrap: wrap; gap: 8px 24px; }
@@ -532,6 +547,7 @@ td:last-child { font-weight: 700; }
 }
 
 @media print {
+  .mortgage-chart-hover { display: none; }
   .comparison-scroll-hint { display: none; }
   .comparison, .mortgage-balance, .schedule { content-visibility: visible; contain-intrinsic-block-size: none; }
   .app-shell, .app-shell[data-theme='dark'] { display: block; --ink: #161616; --accent: #161616; --subtle: #494949; --muted: #555; --surface: white; --surface-solid: white; --line: #d0d0d0; --surface-soft: #f4f4f4; --accent-soft: #ececec; --primary-mark: #292929; --secondary-mark: #a6a6a6; --chart-dash: #606060; --chart-dot: #383838; background: white; color: var(--ink); color-scheme: light; }

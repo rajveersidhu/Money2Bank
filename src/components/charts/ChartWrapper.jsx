@@ -2,18 +2,12 @@ import {
   Chart as ChartJS, LinearScale, PointElement, LineElement, Tooltip, Filler,
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
-import { startTransition, useEffect, useState } from 'react';
-import { usePrintMode } from '../../hooks/usePrintMode.js';
 import { balanceAt } from '../../utils/calculations.js';
 import { compactMoney, formatMoney } from '../../utils/formatters.js';
+import ChartFrame from './ChartFrame.jsx';
+import { lineStyles } from './chartStyles.js';
 
 ChartJS.register(LinearScale, PointElement, LineElement, Tooltip, Filler);
-
-const lineStyles = [
-  { pattern: 'solid', dash: [], light: '#202020', dark: '#eeeeee' },
-  { pattern: 'dashed', dash: [8, 5], light: '#606060', dark: '#b8b8b8' },
-  { pattern: 'dotted', dash: [2, 4], light: '#383838', dark: '#d6d6d6' },
-];
 
 const timeGuide = {
   id: 'time-guide',
@@ -110,34 +104,9 @@ function ChartPlot({ series, dark, label, fill = true, stepped = false }) {
 }
 
 export default function ChartWrapper({ viewportTarget, series, label, ...plot }) {
-  const [nearViewport, setNearViewport] = useState(() => !('IntersectionObserver' in window));
-  const printing = usePrintMode();
-
-  useEffect(() => {
-    if (!('IntersectionObserver' in window)) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      startTransition(() => setNearViewport(entry.isIntersecting));
-    }, { rootMargin: '220px 0px' });
-    // Observe the card itself so skipped chart contents don't need to be measured.
-    observer.observe(viewportTarget.current);
-    return () => observer.disconnect();
-  }, [viewportTarget]);
-
-  const showPlot = nearViewport || printing;
   return (
-    <>
-      <ul className="chart-legend" aria-label="Chart legend">
-        {series.map(({ name, selected, pattern }, index) => (
-          <li key={name} data-selected={selected}>
-            <i className="series-key" data-pattern={pattern ?? lineStyles[index].pattern} aria-hidden="true" />
-            {name}
-            {selected && <span className="sr-only"> (selected)</span>}
-          </li>
-        ))}
-      </ul>
-      <div className="chart-canvas" role={showPlot ? undefined : 'img'} aria-label={showPlot ? undefined : label}>
-        {showPlot && <ChartPlot series={series} label={label} {...plot} />}
-      </div>
-    </>
+    <ChartFrame viewportTarget={viewportTarget} series={series} label={label}>
+      {() => <ChartPlot series={series} label={label} {...plot} />}
+    </ChartFrame>
   );
 }
