@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "DM Sans";
+  src: url("/fonts/dm-sans.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   --bg: #edf2f8;
@@ -16,7 +24,8 @@
   --pane-shadow: inset 0 1px 1px #fff, inset 0 -1px 1px #798eac33,
     0 2px 4px #152b4a10, 0 16px 36px -22px #253f656a;
   font:
-    16px/1.45 system-ui,
+    16px/1.45 "DM Sans",
+    system-ui,
     sans-serif;
 }
 * {

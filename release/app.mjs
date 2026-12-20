@@ -247,7 +247,7 @@ function drawChart() {
     height -
     margin.bottom -
     ((height - margin.top - margin.bottom) * value) / maxValue;
-  ctx.font = "11px system-ui";
+  ctx.font = '11px "DM Sans", system-ui, sans-serif';
   ctx.fillStyle = "#46566c";
   ctx.strokeStyle = "#b7c4d7";
   const compact = new Intl.NumberFormat("en", {
