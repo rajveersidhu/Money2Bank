@@ -262,7 +262,7 @@ test('rate precision and calculation options survive normalization and sharing',
   for (const [type, settings] of Object.entries({
     mortgage: { interestRate: 4.125, compounding: 'semiannual' },
     loan: { interestRate: 0.0625 },
-    investment: { returnRate: -3.125, rateBasis: 'effective' },
+    investment: { returnRate: 3.125, rateBasis: 'effective' },
     savings: { interestRate: 4.125, rateBasis: 'effective' },
   })) {
     const data = normalizeInputs(type, settings);
@@ -271,6 +271,16 @@ test('rate precision and calculation options survive normalization and sharing',
   }
   assert.equal(normalizeInputs('mortgage', {}).compounding, 'monthly');
   assert.equal(normalizeInputs('savings', { rateBasis: 'invalid' }).rateBasis, 'nominal');
+});
+
+test('previous negative investment rates open at zero in saved and shared scenarios', () => {
+  const settings = { returnRate: -3.125, rateBasis: 'effective', initialAmount: 24000 };
+  const saved = normalizeInputs('investment', settings);
+  assert.equal(saved.returnRate, 0);
+  assert.equal(saved.rateBasis, settings.rateBasis);
+  assert.equal(saved.initialAmount, settings.initialAmount);
+  const link = scenarioUrl(new URL('https://example.test/'), 'investment', settings);
+  assert.deepEqual(parseScenario(new URL(link)), { type: 'investment', data: saved });
 });
 
 test('tiny balances still have a payable amount and retire cleanly', () => {

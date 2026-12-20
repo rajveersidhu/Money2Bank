@@ -65,7 +65,7 @@ export const calculators = {
       money('initialAmount', 'Initial investment', 0, 100000, 500),
       money('monthlyContribution', 'Monthly contribution', 0, 5000, 50),
       years('years', 'Time horizon', 40),
-      rate('returnRate', 'Annual return', -25, 25),
+      rate('returnRate', 'Annual return', 0, 25),
     ],
     choice: {
       key: 'rateBasis', label: 'Return type',
