@@ -65,7 +65,8 @@ export function GlassFinish({ interactive = false }) {
     }
 
     function start(event) {
-      if (event.button !== 0 || press || reducedMotion.matches || control.matches(':disabled')) return;
+      if (event.button !== 0 || (event.pointerType !== 'mouse' && event.pointerType !== 'pen') ||
+          press || reducedMotion.matches || control.matches(':disabled')) return;
       press = { id: event.pointerId, x: event.clientX, y: event.clientY };
       window.addEventListener('pointermove', move, { passive: true });
       window.addEventListener('pointerup', endPress);
@@ -101,6 +102,7 @@ export function GlassFinish({ interactive = false }) {
           flatBackdrop
           optics={optics}
           swell={interactive}
+          deferTouchPress={interactive}
           pull={false}
           trigger={interactive ? '[data-liquid-control]' : undefined}
         />

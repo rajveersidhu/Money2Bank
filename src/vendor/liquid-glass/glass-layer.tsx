@@ -186,6 +186,8 @@ export type GlassLayerProps = {
   disabled?: boolean
   /** Swell on hover and grow when pressed (default). `false` keeps the glass still under the pointer. */
   swell?: boolean
+  /** On touch, wait for a click before lighting the glass so a scroll cannot start the effect. */
+  deferTouchPress?: boolean
   /**
    * Change it (a counter) and the glass answers once: it swells as if hovered and pressed for a
    * moment. Meanwhile the host has `--glass-bend`, for content that
@@ -521,6 +523,7 @@ export function GlassLayer({
   trigger,
   disabled = false,
   swell = true,
+  deferTouchPress = false,
   pulse,
   pulseHold,
   pull = true,
@@ -697,6 +700,7 @@ export function GlassLayer({
       // What this glass is, for the light of a press (see GLOW in engine.ts): one that swells is a
       // button and takes the flash of a press; one that holds still (a card) is a surface.
       button: swell,
+      deferTouchPress,
       // A button is pulled after the pointer that holds it (PULL); glass that holds still (a card) is not.
       pull: pull && swell,
       grow: 1,
@@ -1237,12 +1241,14 @@ export function GlassLayer({
       dirty()
     })
     const unlit = () => lightOf.delete(host)
-    const onDown = () => {
-      if (!swell || isDisabled()) return
+    const onDown = (e: PointerEvent) => {
+      const precise = e.pointerType === 'mouse' || e.pointerType === 'pen'
+      if (!swell || isDisabled() || (deferTouchPress && !precise)) return
       pressed = true
       engine.wake()
     }
     const onUp = () => {
+      if (!pressed) return
       pressed = false
       engine.wake()
     }
@@ -1252,9 +1258,14 @@ export function GlassLayer({
       dirty()
     }
     const onLeave = () => {
+      if (!pressed && !hovered) return
       pressed = false
       hovered = false
       dirty()
+    }
+    const onClick = (e: MouseEvent) => {
+      const precise = e instanceof PointerEvent && (e.pointerType === 'mouse' || e.pointerType === 'pen')
+      if (e.detail > 0 && !precise && !isDisabled()) engine.light(view, { brief: true })
     }
     const target: HTMLElement = (trigger ? host.closest<HTMLElement>(trigger) : null) ?? host
     if (target !== host) view.pressArea = target
@@ -1263,6 +1274,7 @@ export function GlassLayer({
     target.addEventListener('pointercancel', onUp)
     target.addEventListener('pointerenter', onEnter)
     target.addEventListener('pointerleave', onLeave)
+    if (swell && deferTouchPress) target.addEventListener('click', onClick)
     const io = new IntersectionObserver(([entry]) => {
       view.visible = entry.isIntersecting
       dirty()
@@ -1316,6 +1328,7 @@ export function GlassLayer({
       target.removeEventListener('pointercancel', onUp)
       target.removeEventListener('pointerenter', onEnter)
       target.removeEventListener('pointerleave', onLeave)
+      target.removeEventListener('click', onClick)
       delete host.dataset.glassReady
       delete host.dataset.glassTone
       host.style.removeProperty('--glass-bend')
@@ -1326,7 +1339,7 @@ export function GlassLayer({
       nodRef.current = null
       unlit()
     }
-  }, [material, backdrop, flatBackdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, pull])
+  }, [material, backdrop, flatBackdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, deferTouchPress, pull])
 
   return (
     <>
