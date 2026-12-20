@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Model mortgages, loans, investments, and savings. Compare options, inspect the year-by-year schedule, and share a scenario."
+    />
+    <title>Money2Bank · Financial calculators</title>
+    <link rel="canonical" href="https://rajveersidhu.github.io/Money2Bank/" />
+    <link rel="icon" href="./money2bank.svg" type="image/svg+xml" />
+    <script type="module" crossorigin src="./assets/index-b0DMCXkk.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DEJuJR4v.css">
+  </head>
+  <body>
+    <a class="skip" href="#calculator">Skip to calculator</a>
+    <header class="top wrap">
+      <a href="#tool=mortgage" class="brand">Money<span>2</span>Bank</a>
+      <nav aria-label="Calculators">
+        <a href="#tool=mortgage" data-tool="mortgage">Mortgage</a>
+        <a href="#tool=loan" data-tool="loan">Loan</a>
+        <a href="#tool=investment" data-tool="investment">Investment</a>
+        <a href="#tool=savings" data-tool="savings">Savings</a>
+      </nav>
+      <button type="button" id="share">Share scenario</button>
+    </header>
+    <main id="calculator" class="wrap" tabindex="-1">
+      <section class="intro">
+        <h1 id="title">Mortgage calculator</h1>
+        <p id="description"></p>
+        <p id="shared" class="shared" hidden>
+          Shared scenario. Changes here stay separate from your saved inputs.
+        </p>
+      </section>
+      <div class="grid">
+        <section class="panel input-panel" aria-labelledby="inputs-title">
+          <div class="row">
+            <h2 id="inputs-title">Inputs</h2>
+            <button type="button" id="reset">Reset</button>
+          </div>
+          <form id="inputs"></form>
+        </section>
+        <div class="results">
+          <section class="summary" aria-labelledby="result-label">
+            <h2 id="result-label"></h2>
+            <p
+              id="result"
+              class="result"
+              aria-live="polite"
+              aria-atomic="true"
+            ></p>
+            <p id="detail"></p>
+            <dl id="metrics"></dl>
+          </section>
+          <section
+            class="panel"
+            id="comparison-panel"
+            aria-labelledby="compare-title"
+            hidden
+          >
+            <h2 id="compare-title">Compare mortgage payments</h2>
+            <div class="table-scroll">
+              <table aria-labelledby="compare-title">
+                <thead>
+                  <tr>
+                    <th scope="col">Frequency</th>
+                    <th scope="col">Regular payment</th>
+                    <th scope="col">Total interest</th>
+                    <th scope="col">Time to payoff</th>
+                  </tr>
+                </thead>
+                <tbody id="comparison"></tbody>
+              </table>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="chart-title">
+            <h2 id="chart-title">Balance over time</h2>
+            <canvas
+              id="chart"
+              role="img"
+              aria-label="Balance chart. Exact balances are in the schedule."
+            ></canvas>
+            <ul id="legend" aria-label="Chart series"></ul>
+          </section>
+        </div>
+      </div>
+      <section class="panel schedule" aria-labelledby="schedule-title">
+        <div class="row">
+          <h2 id="schedule-title">Year-by-year schedule</h2>
+          <button id="export" type="button">Export CSV</button>
+        </div>
+        <div class="table-scroll">
+          <table aria-labelledby="schedule-title">
+            <thead id="schedule-head"></thead>
+            <tbody id="schedule"></tbody>
+          </table>
+        </div>
+        <p id="empty" class="muted" hidden>No remaining periods to show.</p>
+      </section>
+      <details class="assumptions">
+        <summary>Calculation assumptions</summary>
+        <p id="assumptions"></p>
+      </details>
+      <footer>
+        <a href="https://rajveersidhu.github.io/#software">Software projects</a
+        ><a href="https://github.com/rajveersidhu/Money2Bank"
+          >Source on GitHub ↗</a
+        >
+      </footer>
+    </main>
+    <dialog id="share-dialog" aria-labelledby="share-title">
+      <form method="dialog" class="row">
+        <h2 id="share-title">Share this scenario</h2>
+        <button>Close</button>
+      </form>
+      <label>Scenario link<input id="link" readonly /></label>
+      <button id="copy" type="button">Copy link</button>
+      <p id="share-status" role="status"></p>
+    </dialog>
+  </body>
+</html>

@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test",
+    "build:pages": "vite build --base ./ --outDir ../docs"
   },
   "dependencies": {
     "@ui-sdk/core": "0.1.0-beta.13",

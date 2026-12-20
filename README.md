@@ -1,5 +1,7 @@
 # Money2Bank
 
+[Open the rebuilt standalone app](https://rajveersidhu.github.io/Money2Bank/). This branch publishes to GitHub Pages. Run `npm run build:pages` to regenerate the `docs/` deployment files.
+
 Money2Bank is a browser-based suite for exploring mortgage payments, fixed-rate loans, investment growth, and savings goals.
 
 - **Mortgage** estimates principal and interest with monthly, standard biweekly, or accelerated biweekly payments. Type or paste the home price, then enter a down payment or choose 5%, 10%, or 20%. Compare payment amounts, total interest, payoff times, and remaining balances across all three frequencies. Add recurring or one-time extra payments to see how the comparison changes.
