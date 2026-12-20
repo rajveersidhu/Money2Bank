@@ -161,10 +161,29 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange, history, set
 }
 
 function MoneyHistoryButtons({ id, label, actions }) {
+  const touchStart = useRef(null);
   const buttons = [
     ['Undo', <Undo2 size={20} aria-hidden="true" />, actions.canUndo, actions.undoEdit],
     ['Redo', <Redo2 size={20} aria-hidden="true" />, actions.canRedo, actions.redoEdit],
   ];
+
+  function startTouch(event) {
+    touchStart.current = event.touches.length === 1 ? event.changedTouches[0] : null;
+  }
+
+  function finishTouch(event, action) {
+    const start = touchStart.current;
+    touchStart.current = null;
+    const end = event.changedTouches[0];
+    if (!start || !end || start.identifier !== end.identifier || event.touches.length ||
+        event.currentTarget.disabled || !event.cancelable ||
+        Math.hypot(end.clientX - start.clientX, end.clientY - start.clientY) > 10) return;
+
+    // On iOS Safari the later click can blur the input and hide the button.
+    event.preventDefault();
+    action();
+  }
+
   return (
     <span className="money-history">
       {buttons.map(([name, icon, available, action]) => (
@@ -176,6 +195,9 @@ function MoneyHistoryButtons({ id, label, actions }) {
           aria-controls={id}
           disabled={!available}
           onPointerDown={(event) => event.preventDefault()}
+          onTouchStart={startTouch}
+          onTouchCancel={() => { touchStart.current = null; }}
+          onTouchEnd={(event) => finishTouch(event, action)}
           onClick={action}
         >
           {icon}
