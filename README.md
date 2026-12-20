@@ -21,7 +21,7 @@ npm test
 npm run build
 ```
 
-Vite serves the standalone app from `release/` and writes the production build to `dist/`. Use `npm run preview` to preview that build. The calculators run in the browser and use no backend. The existing React entry point and supporting source are retained for reference.
+Vite serves the React app from the repository root and writes the production build to `dist/`. Use `npm run preview` to preview that build. The calculators run in the browser and use no backend. The standalone implementation is available in `release/`.
 
 ## Calculation assumptions
 
