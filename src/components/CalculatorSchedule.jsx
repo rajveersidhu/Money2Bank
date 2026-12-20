@@ -1,5 +1,5 @@
 import { GlassButton, GlassSurface } from './ui/GlassSurface.jsx';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { CalendarDays, ChevronDown, Download, Printer } from 'lucide-react';
 import { downloadSchedule } from '../utils/exportUtils.js';
 import { formatMoney } from '../utils/formatters.js';
@@ -12,7 +12,7 @@ const debtColumns = [
   { key: 'balance', label: 'Remaining balance' },
 ];
 
-export default function CalculatorSchedule({ type, rows, periodsPerYear = 12 }) {
+export default memo(function CalculatorSchedule({ type, rows, periodsPerYear = 12 }) {
   const [expanded, setExpanded] = useState(false);
   const isDebt = type === 'mortgage' || type === 'loan';
   const periodUnit = isDebt ? 'payment' : 'month';
@@ -69,4 +69,4 @@ export default function CalculatorSchedule({ type, rows, periodsPerYear = 12 }) 
       )}
     </GlassSurface>
   );
-}
+});

@@ -1,6 +1,6 @@
 import { GlassSurface } from './ui/GlassSurface.jsx';
 import MotionValue from './ui/MotionValue.jsx';
-import { lazy, Suspense } from 'react';
+import { lazy, memo, Suspense } from 'react';
 import { ChartNoAxesCombined, Columns3 } from 'lucide-react';
 import { calculateMortgage } from '../utils/calculations.js';
 import { mortgageFrequencies } from '../utils/calculators.js';
@@ -44,7 +44,7 @@ function MortgageBalanceChart({ scenarios, selectedFrequency, dark }) {
   );
 }
 
-export default function MortgageComparison({ inputs, currentResult, dark }) {
+export default memo(function MortgageComparison({ inputs, currentResult, dark }) {
   const scenarios = mortgageFrequencies.map(([frequency, label], index) => ({
     frequency, label,
     pattern: patterns[index],
@@ -138,4 +138,4 @@ export default function MortgageComparison({ inputs, currentResult, dark }) {
       <MortgageBalanceChart scenarios={scenarios} selectedFrequency={inputs.paymentFrequency} dark={dark} />
     </>
   );
-}
+});

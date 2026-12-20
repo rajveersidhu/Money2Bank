@@ -1,6 +1,6 @@
 import { GlassSurface } from './ui/GlassSurface.jsx';
 import MotionValue from './ui/MotionValue.jsx';
-import { createElement, lazy, Suspense } from 'react';
+import { createElement, lazy, memo, Suspense } from 'react';
 import { ArrowDownRight, ArrowUpRight, CircleDollarSign, Info, Target } from 'lucide-react';
 import { compactMoney, formatMoney, formatDuration, formatPayoffTime } from '../utils/formatters.js';
 
@@ -60,7 +60,7 @@ function MortgageBreakdown({ result, biweekly }) {
   );
 }
 
-function BalanceChart({ type, result, inputs, dark }) {
+const BalanceChart = memo(function BalanceChart({ type, result, inputs, dark }) {
   const isLoan = type === 'loan';
   const starting = isLoan ? result.principal : type === 'investment' ? inputs.initialAmount : inputs.startingBalance;
   const x = (row) => (isLoan ? row.period : row.month) / 12;
@@ -90,9 +90,9 @@ function BalanceChart({ type, result, inputs, dark }) {
       </Suspense>
     </GlassSurface>
   );
-}
+});
 
-export default function CalculatorResults({ type, inputs, result, dark, assumptions, children }) {
+export default function CalculatorResults({ type, inputs, result, details, dark, assumptions, children }) {
   const isDebt = type === 'mortgage' || type === 'loan';
   const biweekly = result.periodsPerYear === 26;
   let banner;
@@ -137,7 +137,7 @@ export default function CalculatorResults({ type, inputs, result, dark, assumpti
       <div className="result-details">
         {type === 'mortgage'
           ? <MortgageBreakdown result={result} biweekly={biweekly} />
-          : <BalanceChart type={type} inputs={inputs} result={result} dark={dark} />}
+          : <BalanceChart type={type} inputs={details.inputs} result={details.result} dark={dark} />}
         <div className="assumptions"><Info size={16} /><p>{assumptions}</p></div>
       </div>
     </div>

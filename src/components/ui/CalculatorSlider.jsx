@@ -1,7 +1,50 @@
-import { lazy, Suspense } from 'react';
+import { useRef } from 'react';
 
-function NativeSlider({ label, formatValue, min, max, step, value, onChange }) {
+export default function CalculatorSlider({ label, formatValue, min, max, step, value, onChange }) {
+  const touch = useRef(null);
   const progress = max > min ? 100 * (value - min) / (max - min) : 0;
+
+  function beginTouch(event) {
+    if (event.pointerType === 'mouse' || event.pointerType === 'pen' || !event.isPrimary || max <= min) return;
+    const input = event.currentTarget;
+    const { left, width } = input.getBoundingClientRect();
+    const thumbWidth = parseFloat(getComputedStyle(input).getPropertyValue('--thumb-width'));
+    const trackStart = left + thumbWidth / 2;
+    const trackWidth = Math.max(1, width - thumbWidth);
+    const thumbX = trackStart + progress / 100 * trackWidth;
+    touch.current = {
+      id: event.pointerId, x: event.clientX, y: event.clientY, value, trackStart, trackWidth,
+      fromThumb: Math.abs(event.clientX - thumbX) <= 22, moved: false,
+    };
+    input.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  }
+
+  function updateTouch(x, gesture) {
+    const position = gesture.fromThumb ? x - gesture.x : x - gesture.trackStart;
+    const start = gesture.fromThumb ? gesture.value : min;
+    const raw = start + position / gesture.trackWidth * (max - min);
+    const snapped = min + Math.round((raw - min) / step) * step;
+    const next = Math.min(max, Math.max(min, snapped));
+    if (next !== value) onChange(next);
+  }
+
+  function moveTouch(event) {
+    const gesture = touch.current;
+    if (gesture?.id !== event.pointerId) return;
+    const dx = Math.abs(event.clientX - gesture.x);
+    if (!gesture.moved && dx < Math.max(6, Math.abs(event.clientY - gesture.y))) return;
+    gesture.moved = true;
+    updateTouch(event.clientX, gesture);
+  }
+
+  function finishTouch(event) {
+    const gesture = touch.current;
+    if (gesture?.id !== event.pointerId) return;
+    if (event.type === 'pointerup' && !gesture.moved && !gesture.fromThumb &&
+        Math.abs(event.clientY - gesture.y) < 6) updateTouch(event.clientX, gesture);
+    touch.current = null;
+  }
 
   return (
     <input
@@ -15,27 +58,12 @@ function NativeSlider({ label, formatValue, min, max, step, value, onChange }) {
       value={value}
       disabled={max <= min}
       style={{ '--progress': `${progress}%` }}
-      onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
+      onPointerDown={beginTouch}
+      onPointerMove={moveTouch}
+      onPointerUp={finishTouch}
+      onPointerCancel={finishTouch}
+      onLostPointerCapture={finishTouch}
+      onChange={(event) => { if (!touch.current) onChange(event.currentTarget.valueAsNumber); }}
     />
-  );
-}
-
-const LiquidRange = lazy(async () => {
-  try {
-    const { getGlassRuntime } = await import('../../vendor/liquid-glass/controls/glass/runtime');
-    await getGlassRuntime();
-    return await import('./LiquidRange.jsx');
-  } catch {
-    return { default: NativeSlider };
-  }
-});
-
-export default function CalculatorSlider(props) {
-  if (props.max <= props.min) return <NativeSlider {...props} />;
-
-  return (
-    <Suspense fallback={<NativeSlider {...props} />}>
-      <LiquidRange {...props} />
-    </Suspense>
   );
 }
