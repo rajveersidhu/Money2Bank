@@ -6,10 +6,16 @@ import CalculatorSlider from './CalculatorSlider.jsx';
 import PaymentFrequency from './PaymentFrequency.jsx';
 import { formatDollarInput, formatMoney, formatNumber, formatRate, stripDollarPrefix } from '../../utils/formatters.js';
 
-const moneyAmountPattern = /^(\d+(?:,\d+)*)(\.\d{0,2})?$/;
+const moneyAmountPattern = /^(?:\d+(?:,\d+)*(?:\.\d{0,2})?|\.\d{1,2})$/;
 const moneyDraftPattern = /^(\d+(?:,\d+)*)(\.\d*)?$/;
 const unfinishedGrouping = /^([\d,]+)(\.\d*)?$/;
 const emptyHistory = { undo: [], redo: [] };
+
+function readDollarAmount(text) {
+  const trimmed = stripDollarPrefix(text);
+  const amount = Number(trimmed.replaceAll(',', ''));
+  return moneyAmountPattern.test(trimmed) && Number.isFinite(amount) ? amount : null;
+}
 
 function paddingToRemove(input, inputType, previousText) {
   const text = input.value;
@@ -30,8 +36,9 @@ function formatMoneyEdit(input, inputType, previousText, wasPadded) {
   const removed = wasPadded ? paddingToRemove(input, inputType, previousText) : -1;
   const text = removed < 0 ? input.value : input.value.slice(0, removed) + input.value.slice(removed + 1);
   const amountText = stripDollarPrefix(text);
+  const leadingZero = /^\.\d/.test(amountText) ? 1 : 0;
   const pattern = deleting ? unfinishedGrouping : moneyDraftPattern;
-  const parts = amountText.match(pattern);
+  const parts = (leadingZero ? `0${amountText}` : amountText).match(pattern);
   if (!parts) return { text };
 
   const [, whole, fraction = ''] = parts;
@@ -51,7 +58,7 @@ function formatMoneyEdit(input, inputType, previousText, wasPadded) {
   function moveCaret(position) {
     const adjusted = removed >= 0 && position > removed ? position - 1 : position;
     const localPosition = Math.max(adjusted - offset, 0);
-    let remaining = amountText.slice(0, localPosition).replaceAll(',', '').length;
+    let remaining = amountText.slice(0, localPosition).replaceAll(',', '').length + leadingZero;
     let index = 0;
     while (remaining > 0 && index < grouped.length) {
       if (grouped[index] !== ',') remaining--;
@@ -70,19 +77,21 @@ function formatMoneyEdit(input, inputType, previousText, wasPadded) {
   };
 }
 
-function moneySnapshot(input, padded, value) {
+function moneySnapshot(input, padded, value, downPayment) {
   return {
     text: input.value,
     padded,
     value,
+    downPayment,
     selection: [input.selectionStart, input.selectionEnd, input.selectionDirection],
   };
 }
 
-function useFieldDraft(formattedValue, groupMoney, value, onChange, history, setHistory) {
+function useFieldDraft(formattedValue, groupMoney, value, onChange, history, setHistory, downPayment) {
   const inputRef = useRef(null);
   const [draft, setDraft] = useState(null);
   const beforeEdit = useRef(null);
+  const focusStart = useRef(null);
   const { undo, redo } = history;
   const displayedValue = draft?.text ?? formattedValue;
   const padded = draft?.padded;
@@ -101,11 +110,11 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange, history, set
         beforeEdit.current = null;
         return;
       }
-      beforeEdit.current = moneySnapshot(input, padded, value);
+      beforeEdit.current = moneySnapshot(input, padded, value, downPayment);
     }
     input.addEventListener('beforeinput', recordBeforeEdit);
     return () => input.removeEventListener('beforeinput', recordBeforeEdit);
-  }, [groupMoney, padded, value]);
+  }, [groupMoney, padded, value, downPayment]);
 
   function readEdit(event) {
     const input = event.currentTarget;
@@ -127,12 +136,12 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange, history, set
     if (!snapshot) return;
 
     const input = inputRef.current;
-    const current = moneySnapshot(input, padded, value);
+    const current = moneySnapshot(input, padded, value, downPayment);
     setHistory(isRedo
       ? { undo: [...undo, current], redo: redo.slice(0, -1) }
       : { undo: undo.slice(0, -1), redo: [...redo, current] });
     setDraft(snapshot);
-    if (snapshot.value !== value) onChange(snapshot.value);
+    if (snapshot.value !== value || snapshot.downPayment !== downPayment) onChange(snapshot.value, snapshot.downPayment);
     input.focus({ preventScroll: true });
   }
 
@@ -151,8 +160,23 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange, history, set
     if (undo.length || redo.length) setHistory(emptyHistory);
   }
 
+  function startEditing(event) {
+    focusStart.current = { value, history, selection: moneySnapshot(event.currentTarget, false, value).selection };
+  }
+
+  function cancelEditing() {
+    const start = focusStart.current;
+    beforeEdit.current = null;
+    setDraft(null);
+    if (!start) return;
+    if (groupMoney && start.history !== history) setHistory(start.history);
+    if (start.value !== value) onChange(start.value);
+    // The next render restores the position after the controlled value updates.
+    if (groupMoney) setDraft({ text: start.value === value ? formattedValue : formatDollarInput(start.value), selection: start.selection });
+  }
+
   return {
-    inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory,
+    inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, startEditing, cancelEditing,
     historyActions: {
       canUndo: undo.length > 0, canRedo: redo.length > 0,
       undoEdit: () => restoreHistory(false), redoEdit: () => restoreHistory(true),
@@ -207,24 +231,27 @@ function MoneyHistoryButtons({ id, label, actions }) {
   );
 }
 
-function MoneyEntry({ field, value, max, onChange, history, setHistory }) {
+function MoneyEntry({ field, value, max, onChange, history, setHistory, downPayment }) {
   const id = useId();
-  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, historyActions } =
-    useFieldDraft(formatDollarInput(value), true, value, onChange, history, setHistory);
+  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, historyActions, startEditing, cancelEditing } =
+    useFieldDraft(formatDollarInput(value), true, value, onChange, history, setHistory, downPayment);
   const [showError, setShowError] = useState(false);
+  const [adjustedPrice, setAdjustedPrice] = useState(null);
   const isDownPayment = field.key === 'downPayment';
   const percent = isDownPayment ? 100 * value / max : null;
 
   function applyAmount(amount) {
     setDraft(null);
     setShowError(false);
-    if (amount !== value) onChange(amount);
+    if (amount !== value) {
+      setAdjustedPrice(downPayment > amount ? amount : null);
+      onChange(amount);
+    }
   }
 
   function readAmount(text) {
-    const trimmed = stripDollarPrefix(text);
-    const amount = Number(trimmed.replaceAll(',', ''));
-    if (!moneyAmountPattern.test(trimmed) || !Number.isFinite(amount)) {
+    const amount = readDollarAmount(text);
+    if (amount === null) {
       return { error: 'Enter a dollar amount with up to two decimal places.' };
     }
     if (amount < field.min) return { error: 'Enter a home price greater than zero.' };
@@ -235,11 +262,12 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory }) {
   }
 
   const entry = draft === null ? null : readAmount(draft.text);
-  const error = showError && entry?.error;
+  const error = entry && (showError || !/^\.?$/.test(stripDollarPrefix(draft.text))) && entry.error;
 
   function editAmount(event) {
     const next = readEdit(event);
     setDraft(next);
+    setAdjustedPrice(null);
     if (isDownPayment) {
       const { amount } = readAmount(next.text);
       if (amount !== undefined && amount !== value) onChange(amount);
@@ -263,6 +291,7 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory }) {
           value={displayedValue}
           aria-invalid={error ? true : undefined}
           aria-describedby={error || !isDownPayment ? `${id}-hint` : undefined}
+          onFocus={startEditing}
           onChange={editAmount}
           onBlur={() => {
             if (!entry) return;
@@ -273,8 +302,7 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory }) {
             restoreEdit(event);
             if (event.key === 'Enter') event.currentTarget.blur();
             if (event.key === 'Escape') {
-              clearHistory();
-              setDraft(null);
+              cancelEditing();
               setShowError(false);
             }
           }}
@@ -283,7 +311,11 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory }) {
       </span>
       {error
         ? <p id={`${id}-hint`} className="money-error" role="alert">{error} The estimate uses the last valid amount.</p>
-        : !isDownPayment && <p id={`${id}-hint`} className="money-hint">Type or paste the price, then press Enter or leave the field to update.</p>}
+        : !isDownPayment && <p id={`${id}-hint`} className="money-hint" role={adjustedPrice === value && downPayment === value ? 'status' : undefined}>
+          {adjustedPrice === value && downPayment === value
+            ? `Down payment adjusted to ${formatMoney(downPayment, !Number.isInteger(downPayment))} to match the home price.`
+            : 'Type or paste the price, then press Enter or leave the field to update.'}
+        </p>}
       {isDownPayment && (
         <div className="down-payment-presets" role="group" aria-label="Set down payment as a percentage of the home price">
           {[5, 10, 20].map((preset) => {
@@ -312,7 +344,7 @@ function NumericField({ field, value, max, onChange, history, setHistory }) {
   const id = useId();
   const { label, min, step, unit, sliderMax } = field;
   const displayValue = unit === '$' ? formatDollarInput : unit === '%' ? formatRate : formatNumber;
-  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, historyActions } =
+  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, historyActions, startEditing, cancelEditing } =
     useFieldDraft(displayValue(value), unit === '$', value, onChange, history, setHistory);
   const [showError, setShowError] = useState(false);
   const rangeLimit = (amount) => Math.min(max, Math.max(sliderMax, Math.ceil(amount)));
@@ -323,17 +355,22 @@ function NumericField({ field, value, max, onChange, history, setHistory }) {
   const sliderValueLabel = (amount) => unit === 'mo' ? `${amount} ${amount === 1 ? 'month' : 'months'}` : boundLabel(amount);
 
   function readNumber(text) {
-    const cleaned = (unit === '$' ? stripDollarPrefix(text) : text.trim()).replaceAll(',', '');
-    const number = Number(cleaned);
-    if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(cleaned) || !Number.isFinite(number)) {
-      return { error: 'Enter a number.' };
+    const cleaned = text.trim().replaceAll(',', '');
+    const number = unit === '$' ? readDollarAmount(text) : Number(cleaned);
+    if (unit === '$' && number === null) return { error: 'Enter a dollar amount with up to two decimal places.' };
+    if (unit === '%' && (!/^-?(?:\d+\.?\d{0,4}|\.\d{1,4})$/.test(cleaned) || !Number.isFinite(number))) {
+      return { error: 'Enter a rate with up to four decimal places.' };
+    }
+    if (unit !== '$' && unit !== '%' && (!/^\d+$/.test(cleaned) || !Number.isFinite(number))) {
+      return { error: 'Enter a whole number.' };
     }
     if (number < min) return { error: `Enter ${boundLabel(min)} or more.` };
     if (number > max) return { error: `Enter ${boundLabel(max)} or less.` };
     return { number };
   }
 
-  const error = showError && draft !== null && readNumber(draft.text).error;
+  const incomplete = draft !== null && /^-?\.?$/.test(draft.text.trim());
+  const error = draft !== null && (showError || !incomplete) && readNumber(draft.text).error;
 
   function applyDraft(next, finalize = false) {
     const { error: message, number } = readNumber(next.text);
@@ -358,14 +395,14 @@ function NumericField({ field, value, max, onChange, history, setHistory }) {
             value={displayedValue}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-hint` : undefined}
+            onFocus={startEditing}
             onChange={(event) => applyDraft(readEdit(event))}
             onBlur={() => { if (draft !== null) applyDraft(draft, true); }}
             onKeyDown={(event) => {
               restoreEdit(event);
               if (event.key === 'Enter') event.currentTarget.blur();
               if (event.key === 'Escape') {
-                clearHistory();
-                setDraft(null);
+                cancelEditing();
                 setShowError(false);
               }
             }}
@@ -405,7 +442,8 @@ export default function CalculatorInputs({ config, inputs, update, reset, histor
         field={definition}
         value={inputs[definition.key]}
         max={fieldMax(definition, inputs)}
-        onChange={(value) => update(definition.key, value)}
+        onChange={(value, downPayment) => update(definition.key, value, downPayment)}
+        downPayment={definition.key === 'homePrice' ? inputs.downPayment : undefined}
         history={histories?.[definition.key] ?? emptyHistory}
         setHistory={(history) => updateHistory(definition.key, history)}
       />

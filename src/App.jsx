@@ -9,6 +9,7 @@ import CalculatorResults from './components/CalculatorResults.jsx';
 import MortgageComparison from './components/MortgageComparison.jsx';
 import CalculatorSchedule from './components/CalculatorSchedule.jsx';
 import { useBrowserStorage } from './hooks/useBrowserStorage.js';
+import { useSavedScenarios } from './hooks/useSavedScenarios.js';
 import { calculators, isCalculator, normalizeInputs, parseScenario, scenarioUrl } from './utils/calculators.js';
 
 const icons = { mortgage: House, loan: Landmark, investment: ChartNoAxesCombined, savings: PiggyBank };
@@ -86,7 +87,7 @@ function ShareButton({ type, inputs }) {
 }
 
 function App() {
-  const [saved, setSaved] = useBrowserStorage('localStorage', 'money2bank.scenarios.v1', {});
+  const [saved, saveScenario] = useSavedScenarios();
   const [isDark, setDark] = useBrowserStorage('localStorage', 'darkMode', false);
   const [location, setLocation] = useState(readLocation);
   const [calculatorSessions, setCalculatorSessions] = useBrowserStorage('sessionStorage', 'money2bank.calculatorSessions.v1', {});
@@ -135,7 +136,7 @@ function App() {
         [sessionKey]: { ...previous[sessionKey], sharedInputs: next },
       }));
     } else {
-      setSaved((previous) => ({ ...previous, [type]: next }));
+      saveScenario(type, next);
     }
   }
 
@@ -149,15 +150,22 @@ function App() {
     });
   }
 
-  function update(key, value) {
-    if (inputs[key] === value) return;
-    saveInputs(normalizeInputs(type, { ...inputs, [key]: value }));
+  function update(key, value, previousDownPayment) {
+    const next = { ...inputs, [key]: value };
+    // Recover the down payment changed by a price edit without replacing a later independent edit.
+    if (key === 'homePrice' && previousDownPayment !== undefined &&
+        inputs.downPayment === Math.min(previousDownPayment, inputs.homePrice)) {
+      next.downPayment = previousDownPayment;
+    }
+    if (inputs[key] !== value || next.downPayment !== inputs.downPayment) {
+      saveInputs(normalizeInputs(type, next));
+    }
   }
 
   function reset() {
     setCalculatorSessions((previous) => ({
       ...previous,
-      [sessionKey]: scenario ? { sharedInputs: config.defaults } : {},
+      [sessionKey]: {},
     }));
     if (!scenario) saveInputs(config.defaults);
     setResetCount((count) => count + 1);

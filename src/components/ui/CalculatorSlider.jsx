@@ -3,6 +3,22 @@ import { useRef } from 'react';
 export default function CalculatorSlider({ label, formatValue, min, max, step, value, onChange }) {
   const touch = useRef(null);
   const progress = max > min ? 100 * (value - min) / (max - min) : 0;
+  const ticks = (value - min) / step;
+  const offStep = Math.abs(ticks - Math.round(ticks)) > 1e-7;
+
+  function moveToTick(tick) {
+    const snapped = Number((min + tick * step).toFixed(4));
+    const next = Math.min(max, Math.max(min, snapped));
+    if (next !== value) onChange(next);
+  }
+
+  function alignKeyboard(event) {
+    if (!offStep || event.altKey || event.ctrlKey || event.metaKey) return;
+    const offset = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[event.key];
+    if (!offset) return;
+    event.preventDefault();
+    moveToTick(offset > 0 ? Math.floor(ticks) + offset : Math.ceil(ticks) + offset);
+  }
 
   function beginTouch(event) {
     if (event.pointerType === 'mouse' || event.pointerType === 'pen' || !event.isPrimary || max <= min) return;
@@ -24,9 +40,7 @@ export default function CalculatorSlider({ label, formatValue, min, max, step, v
     const position = gesture.fromThumb ? x - gesture.x : x - gesture.trackStart;
     const start = gesture.fromThumb ? gesture.value : min;
     const raw = start + position / gesture.trackWidth * (max - min);
-    const snapped = min + Math.round((raw - min) / step) * step;
-    const next = Math.min(max, Math.max(min, snapped));
-    if (next !== value) onChange(next);
+    moveToTick(Math.round((raw - min) / step));
   }
 
   function moveTouch(event) {
@@ -58,7 +72,7 @@ export default function CalculatorSlider({ label, formatValue, min, max, step, v
       type="range"
       min={min}
       max={max}
-      step={step}
+      step={offStep ? 'any' : step}
       value={value}
       disabled={max <= min}
       style={{ '--progress': `${progress}%` }}
@@ -67,7 +81,8 @@ export default function CalculatorSlider({ label, formatValue, min, max, step, v
       onPointerUp={finishTouch}
       onPointerCancel={finishTouch}
       onLostPointerCapture={finishTouch}
-      onChange={(event) => { if (!touch.current) onChange(event.currentTarget.valueAsNumber); }}
+      onKeyDown={alignKeyboard}
+      onChange={(event) => { if (!touch.current) moveToTick(Math.round((event.currentTarget.valueAsNumber - min) / step)); }}
     />
   );
 }

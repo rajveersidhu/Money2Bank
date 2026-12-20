@@ -2,6 +2,7 @@ import {
   Chart as ChartJS, LinearScale, PointElement, LineElement, Tooltip, Filler,
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
+import { balanceAt } from '../../utils/calculations.js';
 import { compactMoney, formatMoney } from '../../utils/formatters.js';
 
 ChartJS.register(LinearScale, PointElement, LineElement, Tooltip, Filler);
@@ -11,17 +12,6 @@ const lineStyles = [
   { pattern: 'dashed', dash: [8, 5], light: '#606060', dark: '#b8b8b8' },
   { pattern: 'dotted', dash: [2, 4], light: '#383838', dark: '#d6d6d6' },
 ];
-
-function balanceAt(points, year) {
-  let first = 0;
-  let last = points.length - 1;
-  while (first < last) {
-    const middle = Math.ceil((first + last) / 2);
-    if (points[middle].x <= year) first = middle;
-    else last = middle - 1;
-  }
-  return points[first].y;
-}
 
 const timeGuide = {
   id: 'time-guide',
@@ -40,7 +30,7 @@ const timeGuide = {
   },
 };
 
-export default function ChartWrapper({ series, dark, label, fill = true }) {
+export default function ChartWrapper({ series, dark, label, fill = true, stepped = false }) {
   const axisInk = dark ? '#cccccc' : '#525252';
   const grid = dark ? '#ffffff26' : '#00000019';
   const datasets = series.map(({ name, points, pattern, selected }, index) => {
@@ -56,6 +46,7 @@ export default function ChartWrapper({ series, dark, label, fill = true }) {
       backgroundColor: line,
       pointRadius: 0,
       pointHoverRadius: 4,
+      stepped,
       fill: index === 0 && fill ? { target: 'origin', above: dark ? '#ffffff15' : '#0000000b' } : false,
       // Draw patterned lines over the solid one when their balances are close.
       order: series.length - index,

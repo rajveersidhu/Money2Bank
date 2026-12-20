@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { amortize, calculateInvestment, calculateLoan, calculateMortgage, calculateSavings } from '../src/utils/calculations.js';
+import { amortize, balanceAt, calculateInvestment, calculateLoan, calculateMortgage, calculateSavings } from '../src/utils/calculations.js';
 import { calculators, normalizeInputs, parseScenario, scenarioUrl } from '../src/utils/calculators.js';
 import { scheduleCsv } from '../src/utils/exportUtils.js';
 import { compactMoney, formatDollarInput, formatMoney, formatPayoffDifference, formatPayoffTime, stripDollarPrefix } from '../src/utils/formatters.js';
@@ -60,7 +60,23 @@ test('an extra payment is capped at the outstanding balance', () => {
   const result = amortize({ principal: 1200, annualRate: 12, years: 1, extra: 2000 });
   assert.equal(result.periods, 1);
   assert.equal(result.schedule[0].payment, 1212);
+  assert.equal(result.recurringPayment, 1212);
   checkLoanTotals(result);
+});
+
+test('mortgage balances compare all frequencies at the same payoff date', () => {
+  const inputs = { ...calculators.mortgage.defaults, extraPayment: 1000 };
+  const accelerated = calculateMortgage({ ...inputs, paymentFrequency: 'biweekly' });
+  const at = accelerated.periods / accelerated.periodsPerYear;
+
+  for (const [paymentFrequency, expected] of [['monthly', 124110.22], ['standardBiweekly', 10551.74], ['biweekly', 0]]) {
+    const result = calculateMortgage({ ...inputs, paymentFrequency });
+    const points = result.paymentBalances.map((y, period) => ({ x: period / result.periodsPerYear, y }));
+    assert.equal(balanceAt(points, at), expected);
+    assert.equal(result.paymentBalances.at(-1), 0);
+    assert.equal(result.recurringPayment, result.payment + 1000);
+    for (const row of result.schedule) assert.equal(result.paymentBalances[row.period], row.balance);
+  }
 });
 
 test('biweekly schedule counts payments at 26 per year and applies a lump sum at year end', () => {

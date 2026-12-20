@@ -100,12 +100,14 @@ export default function CalculatorResults({ type, inputs, result, details, dark,
   if (isDebt) {
     const payoff = formatPayoffTime(result.periods, result.periodsPerYear);
     const interval = inputs.paymentFrequency === 'biweekly' ? 'accelerated biweekly' : biweekly ? 'biweekly' : 'monthly';
+    const withExtra = inputs.extraPayment > 0 && result.periods > 0;
+    const payment = withExtra ? result.recurringPayment : result.payment;
     banner = {
       label: `Estimated ${interval} payment`,
-      value: formatMoney(result.payment, true),
-      motionOrder: result.payment,
-      detail: inputs.extraPayment
-        ? `Principal and interest · ${formatMoney(inputs.extraPayment, true)} extra per payment`
+      value: formatMoney(payment, true),
+      motionOrder: payment,
+      detail: withExtra
+        ? `Base payment ${formatMoney(result.payment, true)} · Up to ${formatMoney(inputs.extraPayment, true)} extra per payment`
         : 'Principal and interest',
       icon: CircleDollarSign,
       metrics: [['Total interest', result.totalInterest], ['Total repaid', result.totalPaid], ['Payoff time', payoff]],
