@@ -3291,6 +3291,7 @@ function createEngine(): GlassEngine | null {
     { passive: true },
   )
   document.documentElement.addEventListener('pointerleave', () => {
+    if (!pointer.active) return
     pointer.active = false
     pointer.moved = true
     wake()

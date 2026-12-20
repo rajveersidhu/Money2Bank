@@ -530,6 +530,7 @@ async function createRuntime() {
   window.addEventListener(
     'pointermove',
     (e) => {
+      if (e.pointerType === 'touch') return
       pointer.x = e.clientX
       pointer.y = e.clientY
       pointer.active = true
@@ -542,12 +543,14 @@ async function createRuntime() {
   window.addEventListener(
     'scroll',
     () => {
+      if (!pointer.active) return
       pointer.moved = true
       wake()
     },
     { passive: true, capture: true },
   )
   document.documentElement.addEventListener('pointerleave', () => {
+    if (!pointer.active) return
     pointer.active = false
     pointer.moved = true
     wake()

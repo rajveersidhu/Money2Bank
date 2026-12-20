@@ -70,8 +70,6 @@ svg { flex: none; vertical-align: middle; }
   background: var(--glass);
   border: 1px solid var(--rim);
   box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
 }
 
 .glass-panel, .glass-control { isolation: isolate; }

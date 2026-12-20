@@ -98,7 +98,7 @@ export function GlassFinish({ interactive = false }) {
           tint={0}
           blur={0}
           backdrop=".app-shell"
-          except=".glass-panel, .glass-control"
+          flatBackdrop
           optics={optics}
           swell={interactive}
           pull={false}
