@@ -531,7 +531,7 @@ async function createRuntime() {
   window.addEventListener(
     'pointermove',
     (e) => {
-      if (e.pointerType === 'touch') return
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return
       pointer.x = e.clientX
       pointer.y = e.clientY
       pointer.active = true

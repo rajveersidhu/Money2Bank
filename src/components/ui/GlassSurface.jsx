@@ -102,7 +102,7 @@ export function GlassFinish({ interactive = false }) {
           flatBackdrop
           optics={optics}
           swell={interactive}
-          deferTouchPress={interactive}
+          deferTouchPress
           pull={false}
           trigger={interactive ? '[data-liquid-control]' : undefined}
         />
