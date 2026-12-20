@@ -27,7 +27,7 @@ function drawChart(canvas, width, height, series, endYear, dark) {
   canvas.width = Math.round(width * ratio);
   canvas.height = Math.round(height * ratio);
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
-  context.font = '11px system-ui, sans-serif';
+  context.font = '11px "DM Sans", system-ui, sans-serif';
   context.fillStyle = dark ? '#cccccc' : '#525252';
 
   const principal = Math.max(...series.map(({ points }) => points[0].y));

@@ -8,6 +8,7 @@ import ChartFrame from './ChartFrame.jsx';
 import { lineStyles } from './chartStyles.js';
 
 ChartJS.register(LinearScale, PointElement, LineElement, Tooltip, Filler);
+ChartJS.defaults.font.family = '"DM Sans", system-ui, sans-serif';
 
 const timeGuide = {
   id: 'time-guide',
