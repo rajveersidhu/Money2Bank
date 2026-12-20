@@ -197,9 +197,12 @@ h1 { font-size: clamp(29px, 3.05vw, 45px); line-height: 1.1; letter-spacing: -.0
 
 .money-entry .numeric-box { display: flex; min-height: 42px; gap: 8px; padding-inline: 11px; margin-top: 6px; }
 .money-entry .numeric-box input { width: 100%; min-width: 0; text-align: left; font-size: 16px; }
-.money-undo { display: none; }
+.money-history { display: none; }
 @media (any-pointer: coarse) {
-  .money-undo {
+  .money-field-top { flex-direction: column; align-items: stretch; gap: 6px; }
+  .money-field-top .numeric-box input { flex: 1; min-width: 0; text-align: left; }
+  .money-history { display: inline-flex; flex: none; gap: 2px; }
+  .money-history-button {
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -216,8 +219,8 @@ h1 { font-size: clamp(29px, 3.05vw, 45px); line-height: 1.1; letter-spacing: -.0
     font-weight: 670;
     touch-action: manipulation;
   }
-  .money-undo:active { background: var(--accent-soft); }
-  .money-undo:disabled { visibility: hidden; }
+  .money-history-button:active { background: var(--accent-soft); }
+  .money-history-button:disabled { visibility: hidden; }
 }
 .money-hint, .money-error, .down-payment-percent { font-size: 12px; color: var(--subtle); }
 .money-hint, .money-error { margin-top: 5px; }
@@ -552,7 +555,7 @@ td:last-child { font-weight: 700; }
 
 @media print {
   .app-shell, .app-shell[data-theme='dark'] { display: block; --ink: #161616; --accent: #161616; --subtle: #494949; --muted: #555; --surface: white; --surface-solid: white; --line: #d0d0d0; --surface-soft: #f4f4f4; --accent-soft: #ececec; --primary-mark: #292929; --secondary-mark: #a6a6a6; --chart-dash: #606060; --chart-dot: #383838; background: white; color: var(--ink); color-scheme: light; }
-  .sidebar, .topbar, .footer, .skip-link, .schedule-actions, .schedule-expand, .reset-button, .range, .glass-range, .range-bounds, .down-payment-presets, .money-hint, .money-undo, .glass-finish { display: none; }
+  .sidebar, .topbar, .footer, .skip-link, .schedule-actions, .schedule-expand, .reset-button, .range, .glass-range, .range-bounds, .down-payment-presets, .money-hint, .money-history, .glass-finish { display: none; }
   .main-content { padding: 0; }
   .calculator-grid { grid-template-columns: 1fr 1fr; grid-template-areas: "inputs summary" "inputs details"; }
   .result-banner { background: white; color: var(--ink); border: 1px solid var(--line); }

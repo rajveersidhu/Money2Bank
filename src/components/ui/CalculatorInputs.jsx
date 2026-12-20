@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, RotateCcw, SlidersHorizontal, Undo2 } from 'lucide-react';
+import { ChevronDown, Redo2, RotateCcw, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { fieldMax } from '../../utils/calculators.js';
 import { GlassButton, GlassFinish, GlassSurface } from './GlassSurface.jsx';
 import CalculatorSlider from './CalculatorSlider.jsx';
@@ -82,6 +82,7 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange) {
   const inputRef = useRef(null);
   const [draft, setDraft] = useState(null);
   const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
   const beforeEdit = useRef(null);
   const history = useRef({ undo: [], redo: [] });
   const displayedValue = draft?.text ?? formattedValue;
@@ -114,12 +115,15 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange) {
     if (!groupMoney || event.nativeEvent.isComposing) return { text: input.value };
 
     const next = formatMoneyEdit(input, event.nativeEvent.inputType, displayedValue, padded);
-    if (previous && (previous.text !== next.text || Boolean(previous.padded) !== Boolean(next.padded))) {
+    if (displayedValue !== next.text || Boolean(padded) !== Boolean(next.padded)) {
       const { undo, redo } = history.current;
-      undo.push(previous);
-      if (undo.length > 100) undo.shift();
+      if (previous) {
+        undo.push(previous);
+        if (undo.length > 100) undo.shift();
+        setCanUndo(true);
+      }
       redo.length = 0;
-      setCanUndo(true);
+      setCanRedo(false);
     }
     return next;
   }
@@ -134,6 +138,7 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange) {
     const otherStack = isRedo ? undo : redo;
     otherStack.push(moneySnapshot(input, padded, value));
     setCanUndo(undo.length > 0);
+    setCanRedo(redo.length > 0);
     setDraft(snapshot);
     if (snapshot.value !== value) onChange(snapshot.value);
     input.focus({ preventScroll: true });
@@ -154,34 +159,44 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange) {
     history.current.undo.length = 0;
     history.current.redo.length = 0;
     setCanUndo(false);
+    setCanRedo(false);
   }
 
   return {
     inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory,
-    canUndo, undoEdit: () => restoreHistory(false),
+    historyActions: { canUndo, canRedo, undoEdit: () => restoreHistory(false), redoEdit: () => restoreHistory(true) },
   };
 }
 
-function MoneyUndoButton({ id, label, canUndo, onUndo }) {
+function MoneyHistoryButtons({ id, label, actions }) {
+  const buttons = [
+    ['Undo', <Undo2 size={15} aria-hidden="true" />, actions.canUndo, actions.undoEdit],
+    ['Redo', <Redo2 size={15} aria-hidden="true" />, actions.canRedo, actions.redoEdit],
+  ];
   return (
-    <button
-      type="button"
-      className="money-undo"
-      aria-label={`Undo edit to ${label.toLowerCase()}`}
-      aria-controls={id}
-      disabled={!canUndo}
-      onPointerDown={(event) => event.preventDefault()}
-      onClick={onUndo}
-    >
-      <Undo2 size={15} aria-hidden="true" />
-      Undo
-    </button>
+    <span className="money-history">
+      {buttons.map(([name, icon, available, action]) => (
+        <button
+          key={name}
+          type="button"
+          className="money-history-button"
+          aria-label={`${name} edit to ${label.toLowerCase()}`}
+          aria-controls={id}
+          disabled={!available}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={action}
+        >
+          {icon}
+          {name}
+        </button>
+      ))}
+    </span>
   );
 }
 
 function MoneyEntry({ field, value, max, onChange }) {
   const id = useId();
-  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, canUndo, undoEdit } =
+  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, historyActions } =
     useFieldDraft(formatDollarInput(value), true, value, onChange);
   const [showError, setShowError] = useState(false);
   const isDownPayment = field.key === 'downPayment';
@@ -251,7 +266,7 @@ function MoneyEntry({ field, value, max, onChange }) {
             }
           }}
         />
-        <MoneyUndoButton id={id} label={field.label} canUndo={canUndo} onUndo={undoEdit} />
+        <MoneyHistoryButtons id={id} label={field.label} actions={historyActions} />
       </span>
       {error
         ? <p id={`${id}-hint`} className="money-error" role="alert">{error} The estimate uses the last valid amount.</p>
@@ -284,7 +299,7 @@ function NumericField({ field, value, max, onChange, dark }) {
   const id = useId();
   const { label, min, step, unit, sliderMax } = field;
   const displayValue = unit === '$' ? formatDollarInput : unit === '%' ? formatRate : formatNumber;
-  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, canUndo, undoEdit } =
+  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, historyActions } =
     useFieldDraft(displayValue(value), unit === '$', value, onChange);
   const [showError, setShowError] = useState(false);
   const rangeLimit = (amount) => Math.min(max, Math.max(sliderMax, Math.ceil(amount)));
@@ -318,7 +333,7 @@ function NumericField({ field, value, max, onChange, dark }) {
 
   return (
     <div className="number-field">
-      <div className="field-top">
+      <div className={unit === '$' ? 'field-top money-field-top' : 'field-top'}>
         <label htmlFor={id}>{label}</label>
         <span className="numeric-box glass-control" data-liquid-control=""><GlassFinish />
           {unit === '$' && <span aria-hidden="true">$</span>}
@@ -342,7 +357,7 @@ function NumericField({ field, value, max, onChange, dark }) {
               }
             }}
           />
-          {unit === '$' && <MoneyUndoButton id={id} label={label} canUndo={canUndo} onUndo={undoEdit} />}
+          {unit === '$' && <MoneyHistoryButtons id={id} label={label} actions={historyActions} />}
           {unit && unit !== '$' && <span aria-hidden="true">{unit}</span>}
         </span>
       </div>
