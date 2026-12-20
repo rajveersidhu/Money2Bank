@@ -21,7 +21,7 @@ npm test
 npm run build
 ```
 
-The production build is written to `dist/`. Use `npm run preview` to preview it locally. The app uses React, Vite, Lucide, Chart.js, and plain CSS.
+Vite serves the standalone app from `release/` and writes the production build to `dist/`. Use `npm run preview` to preview that build. The calculators run in the browser and use no backend. The existing React entry point and supporting source are retained for reference.
 
 ## Calculation assumptions
 
@@ -29,4 +29,4 @@ The production build is written to `dist/`. Use `npm run preview` to preview it 
 - Investment and savings projections support nominal annual rates and effective annual rates. A nominal rate is divided by 12. An effective rate (including savings APY) is converted so that 12 periods produce the entered annual growth. Investment contributions post at month end. Savings deposits post at month start, and progress is measured at month end. Investment projections exclude fees, taxes, and inflation.
 - Calculations retain precision between payments. Yearly schedules and CSVs use cents derived from cumulative rounded balances and interest so rows and totals reconcile. Partial years are labeled in the schedule, and each CSV row includes the number of payments or months it covers. Lender statements can differ due to payment dates, fees, daily accrual, or per-payment rounding.
 
-[Fixed-rate payment methodology](https://www.consumerfinance.gov/ask-cfpb/how-do-mortgage-lenders-calculate-monthly-payments-en-1965/) · [Mortgage compounding example](https://itools-ioutils.fcac-acfc.gc.ca/MC-CH/MCReport-CHSommaire-eng.aspx) · [Compound interest reference](https://www.investor.gov/financial-tools-calculators/calculators/compound-interest-calculator) · [Annual percentage yield](https://www.consumerfinance.gov/rules-policy/regulations/1030/2023-04-19/a/)
+[Fixed-rate payment methodology](https://www.consumerfinance.gov/ask-cfpb/how-do-mortgage-lenders-calculate-monthly-payments-en-1965/) · [Mortgage payment frequencies](https://www.canada.ca/en/financial-consumer-agency/services/mortgages/choose-mortgage.html) · [Mortgage compounding example](https://itools-ioutils.fcac-acfc.gc.ca/MC-CH/MCReport-CHSommaire-eng.aspx) · [Compound interest reference](https://www.investor.gov/financial-tools-calculators/calculators/compound-interest-calculator) · [Annual percentage yield](https://www.consumerfinance.gov/rules-policy/regulations/1030/2023-04-19/a/)
