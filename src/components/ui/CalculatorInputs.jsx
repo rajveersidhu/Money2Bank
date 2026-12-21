@@ -89,12 +89,19 @@ function moneySnapshot(input, padded, value, downPayment) {
 
 function useFieldDraft(formattedValue, groupMoney, value, onChange, history, setHistory, downPayment) {
   const inputRef = useRef(null);
-  const [draft, setDraft] = useState(null);
+  const [localDraft, setLocalDraft] = useState(null);
   const beforeEdit = useRef(null);
   const focusStart = useRef(null);
   const { undo, redo } = history;
+  const staleDraft = groupMoney && localDraft !== null && localDraft.expectedValue !== value;
+  if (staleDraft) setLocalDraft(null);
+  const draft = staleDraft ? null : localDraft;
   const displayedValue = draft?.text ?? formattedValue;
   const padded = draft?.padded;
+
+  function setDraft(next, expectedValue = value) {
+    setLocalDraft(next && { ...next, expectedValue });
+  }
 
   useLayoutEffect(() => {
     const input = inputRef.current;
@@ -111,10 +118,13 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange, history, set
         return;
       }
       beforeEdit.current = moneySnapshot(input, padded, value, downPayment);
+      if (draft === null && focusStart.current?.value !== value) {
+        focusStart.current = { value, history, selection: beforeEdit.current.selection };
+      }
     }
     input.addEventListener('beforeinput', recordBeforeEdit);
     return () => input.removeEventListener('beforeinput', recordBeforeEdit);
-  }, [groupMoney, padded, value, downPayment]);
+  }, [groupMoney, padded, value, downPayment, draft, history]);
 
   function readEdit(event) {
     const input = event.currentTarget;
@@ -124,8 +134,13 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange, history, set
 
     const next = formatMoneyEdit(input, event.nativeEvent.inputType, displayedValue, padded);
     if (displayedValue !== next.text || Boolean(padded) !== Boolean(next.padded)) {
-      if (previous) setHistory({ undo: [...undo.slice(-99), previous], redo: [] });
-      else if (redo.length) setHistory({ undo, redo: [] });
+      setHistory((current, amount, payment) => {
+        if (!previous) return current.redo.length ? { undo: current.undo, redo: [] } : current;
+        const snapshot = previous.value === amount ? previous : {
+          ...previous, value: amount, text: formatDollarInput(amount), padded: false, downPayment: payment,
+        };
+        return { undo: [...current.undo.slice(-99), snapshot], redo: [] };
+      });
     }
     return next;
   }
@@ -137,11 +152,15 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange, history, set
 
     const input = inputRef.current;
     const current = moneySnapshot(input, padded, value, downPayment);
-    setHistory(isRedo
-      ? { undo: [...undo, current], redo: redo.slice(0, -1) }
-      : { undo: undo.slice(0, -1), redo: [...redo, current] });
-    setDraft(snapshot);
-    if (snapshot.value !== value || snapshot.downPayment !== downPayment) onChange(snapshot.value, snapshot.downPayment);
+    const serializedSnapshot = JSON.stringify(snapshot);
+    onChange(snapshot.value, snapshot.downPayment, (latest) => {
+      const active = (isRedo ? latest.redo : latest.undo).at(-1);
+      if (JSON.stringify(active) !== serializedSnapshot) return undefined;
+      return isRedo
+        ? { undo: [...latest.undo, current], redo: latest.redo.slice(0, -1) }
+        : { undo: latest.undo.slice(0, -1), redo: [...latest.redo, current] };
+    });
+    setDraft(snapshot, snapshot.value);
     input.focus({ preventScroll: true });
   }
 
@@ -157,7 +176,8 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange, history, set
 
   function clearHistory() {
     beforeEdit.current = null;
-    if (undo.length || redo.length) setHistory(emptyHistory);
+    if (!groupMoney) return undefined;
+    return (current) => current.undo.length || current.redo.length ? emptyHistory : current;
   }
 
   function startEditing(event) {
@@ -168,11 +188,13 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange, history, set
     const start = focusStart.current;
     beforeEdit.current = null;
     setDraft(null);
-    if (!start) return;
-    if (groupMoney && start.history !== history) setHistory(start.history);
-    if (start.value !== value) onChange(start.value);
+    if (!start || (groupMoney && !draft)) return;
+    if (groupMoney && start.history !== history) {
+      const expected = JSON.stringify(history);
+      onChange(start.value, undefined, (current) => JSON.stringify(current) === expected ? start.history : undefined);
+    } else if (start.value !== value) onChange(start.value);
     // The next render restores the position after the controlled value updates.
-    if (groupMoney) setDraft({ text: start.value === value ? formattedValue : formatDollarInput(start.value), selection: start.selection });
+    if (groupMoney) setDraft({ text: start.value === value ? formattedValue : formatDollarInput(start.value), selection: start.selection }, start.value);
   }
 
   return {
@@ -240,12 +262,14 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory, downPaym
   const isDownPayment = field.key === 'downPayment';
   const percent = isDownPayment ? 100 * value / max : null;
 
-  function applyAmount(amount) {
+  function applyAmount(amount, editHistory) {
     setDraft(null);
     setShowError(false);
     if (amount !== value) {
       setAdjustedPrice(downPayment > amount ? amount : null);
-      onChange(amount);
+      onChange(amount, undefined, editHistory);
+    } else if (editHistory) {
+      setHistory(editHistory);
     }
   }
 
@@ -266,12 +290,10 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory, downPaym
 
   function editAmount(event) {
     const next = readEdit(event);
-    setDraft(next);
     setAdjustedPrice(null);
-    if (isDownPayment) {
-      const { amount } = readAmount(next.text);
-      if (amount !== undefined && amount !== value) onChange(amount);
-    }
+    const { amount } = isDownPayment ? readAmount(next.text) : {};
+    setDraft(next, amount ?? value);
+    if (amount !== undefined && amount !== value) onChange(amount);
   }
 
   return (
@@ -328,8 +350,7 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory, downPaym
                 aria-label={`${preset}% down payment`}
                 aria-pressed={formatNumber(percent) === String(preset)}
                 onClick={() => {
-                  clearHistory();
-                  applyAmount(amount);
+                  applyAmount(amount, clearHistory());
                 }}
               >{preset}%</GlassButton>
             );
@@ -401,7 +422,7 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
 
   function applyDraft(next, finalize = false) {
     const { error: message, number } = readNumber(next.text);
-    setDraft(finalize && !message ? null : next);
+    setDraft(finalize && !message ? null : next, number ?? value);
     if (finalize) setShowError(Boolean(message));
     if (message) return;
     if (finalize && sliderMax !== undefined) setExpandedMax(rangeLimit(number));
@@ -449,10 +470,10 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
         step={step}
         value={value}
         onChange={(amount) => {
-          clearHistory();
+          const editHistory = clearHistory();
           setDraft(null);
           setShowError(false);
-          onChange(amount);
+          onChange(amount, undefined, editHistory);
         }}
       />
       <div className="range-bounds" aria-hidden="true">
@@ -505,7 +526,7 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
   );
 }
 
-export default function CalculatorInputs({ config, inputs, update, reset, histories, updateHistory, rateField, termAdjustment, setNoticeDismissed }) {
+export default function CalculatorInputs({ config, inputs, update, reset, histories, rateField, termAdjustment, setNoticeDismissed }) {
   function field(definition) {
     const Field = definition.step === undefined ? MoneyEntry : NumericField;
     return (
@@ -514,10 +535,10 @@ export default function CalculatorInputs({ config, inputs, update, reset, histor
         field={definition}
         value={inputs[definition.key]}
         max={fieldMax(definition, inputs)}
-        onChange={(value, downPayment) => update(definition.key, value, downPayment)}
+        onChange={(value, downPayment, editHistory) => update(definition.key, value, downPayment, editHistory)}
         downPayment={definition.key === 'homePrice' ? inputs.downPayment : undefined}
         history={histories?.[definition.key] ?? emptyHistory}
-        setHistory={(history) => updateHistory(definition.key, history)}
+        setHistory={(editHistory) => update(definition.key, undefined, undefined, editHistory)}
         termAdjustment={definition.key === rateField ? termAdjustment : undefined}
         setNoticeDismissed={definition.key === rateField ? setNoticeDismissed : undefined}
       />
