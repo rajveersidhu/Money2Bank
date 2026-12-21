@@ -451,11 +451,11 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
           </> : termAdjustment?.to !== undefined && <>
             <strong>{investmentReturn ? 'Time horizon' : 'Amortization'} shortened from {formatDuration(termAdjustment.from * 12)} to {formatDuration(termAdjustment.to * 12)}.</strong>
             {' '}{investmentReturn
-              ? 'The higher return lowered the maximum horizon for these inputs to keep the projection accurate to the cent. Your original horizon will return when it fits again.'
-              : 'The higher rate lowered the maximum term for this loan amount to keep the estimate accurate to the cent. Your original amortization period will return when it fits again.'}
+              ? 'At this return and these investment amounts, the shorter horizon keeps the projection accurate to the cent. Your original horizon will return when it fits again.'
+              : 'At this interest rate and loan amount, the shorter term keeps the estimate accurate to the cent. Your original amortization period will return when it fits again.'}
           </>}
           {termAdjustment?.restoredPaymentYear !== undefined && <>
-            {termAdjustment.restored && ' '}
+            {termAdjustment.to !== undefined && ' '}
             <strong>Original one-time payment restored to the end of year {termAdjustment.restoredPaymentYear}.</strong>
           </>}
           {termAdjustment?.movedPaymentYear && <>
