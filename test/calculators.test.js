@@ -182,7 +182,8 @@ test('shared scenarios round-trip, legacy links open, and invalid input is bound
   assert.deepEqual(parseScenario(url), { type: 'mortgage', data: input });
   const legacy = btoa(JSON.stringify({ type: 'loan', data: { loanAmount: 9000000 } }));
   const legacyScenario = parseScenario(new URL(`?calc=${legacy}`, base));
-  assert.equal(legacyScenario.data.loanAmount, 100000);
+  assert.equal(legacyScenario.data.loanAmount, 9_000_000);
+  assert.equal(normalizeInputs('loan', { loanAmount: 100_000_000.01 }).loanAmount, 100_000_000);
   const oldFragment = new URLSearchParams({ scenario: JSON.stringify({ type: 'loan', data: {} }) });
   assert.deepEqual(parseScenario(new URL(`#${oldFragment}`, base)), { type: 'loan', data: calculators.loan.defaults });
   assert.equal(parseScenario(new URL(`?calc=${legacy}#tool=savings`, base)), null);
@@ -265,6 +266,16 @@ test('ordinary fixed-rate loan matches the closed-form payment and payoff totals
   assert.equal(cents(result.payment), 30422);
   assert.equal(result.totalPaid, 10951.90);
   assert.equal(result.totalInterest, 951.90);
+  checkLoanTotals(result);
+});
+
+test('large loans retain their cents through calculations and shared links', () => {
+  const data = normalizeInputs('loan', { loanAmount: 1_250_000.45, loanMonths: 60, interestRate: 6 });
+  const link = scenarioUrl(new URL('https://example.test/'), 'loan', data);
+  assert.equal(parseScenario(new URL(link)).data.loanAmount, 1_250_000.45);
+  const result = calculateLoan(data);
+  const rate = 0.06 / 12;
+  closeTo(result.payment, 1_250_000.45 * rate / (1 - (1 + rate) ** -60));
   checkLoanTotals(result);
 });
 
