@@ -96,7 +96,6 @@ function App() {
   const [location, setLocation] = useState(readLocation);
   const [calculatorSessions, setCalculatorSessions] = useBrowserStorage('sessionStorage', 'money2bank.calculatorSessions.v1', {});
   const [resetCount, setResetCount] = useState(0);
-  const [restoration, setRestoration] = useState(null);
   const { type, scenario, sessionKey } = location;
   const config = calculators[type];
   const adjustmentFields = termAdjustmentFields[type];
@@ -106,7 +105,6 @@ function App() {
 
   useEffect(() => {
     function onHashChange() {
-      setRestoration(null);
       setLocation(readLocation());
     }
     window.addEventListener('hashchange', onHashChange);
@@ -119,7 +117,6 @@ function App() {
     const hash = event.currentTarget.hash;
     if (window.location.hash === hash) return;
     window.history.pushState(null, '', hash);
-    setRestoration(null);
     setLocation(readLocation());
   }, []);
 
@@ -133,11 +130,18 @@ function App() {
   const inputs = useMemo(() => normalizeInputs(type, rawInputs), [type, rawInputs]);
   const requestedTerm = inputs[adjustmentFields?.preference];
   const effectiveTerm = inputs[adjustmentFields?.term];
+  const restoration = session?.restoration;
+  const restored = effectiveTerm !== undefined && restoration?.term === effectiveTerm;
+  const restoredPaymentYear = inputs.oneTimePayment > 0 && inputs.requestedOneTimePaymentYear === undefined &&
+    restoration?.paymentYear === inputs.oneTimePaymentYear ? restoration?.paymentYear : undefined;
+  const restorationNotice = restored || restoredPaymentYear !== undefined
+    ? { to: restored ? effectiveTerm : undefined, restored, restoredPaymentYear }
+    : null;
   const termNotice = requestedTerm > effectiveTerm ? {
     from: requestedTerm,
     to: effectiveTerm,
-    restoredPaymentYear: restoration?.restoredPaymentYear,
-  } : restoration;
+    restoredPaymentYear,
+  } : restorationNotice;
   const result = useMemo(() => config.calculate(inputs), [config, inputs]);
   const snapshot = useMemo(() => ({ sessionKey, inputs, result }), [sessionKey, inputs, result]);
   const deferred = useDeferredValue(snapshot);
@@ -165,6 +169,13 @@ function App() {
     });
   }
 
+  function saveRestoration(restoration) {
+    setCalculatorSessions((previous) => ({
+      ...previous,
+      [sessionKey]: { ...previous[sessionKey], restoration },
+    }));
+  }
+
   function update(key, value, previousDownPayment) {
     const next = { ...inputs, [key]: value };
     // Recover the down payment changed by a price edit without replacing a later independent edit.
@@ -183,9 +194,9 @@ function App() {
           normalized.oneTimePaymentYear > inputs.oneTimePaymentYear && normalized.oneTimePaymentYear === inputs.requestedOneTimePaymentYear
           ? normalized.oneTimePaymentYear : undefined;
         if (restored || restoredPaymentYear !== undefined) {
-          setRestoration({ to: restored ? normalized[term] : undefined, restored, restoredPaymentYear });
-        } else if (normalized[preference] !== undefined || key === term || clearOn.includes(key)) {
-          setRestoration(null);
+          saveRestoration({ term: restored ? normalized[term] : undefined, paymentYear: restoredPaymentYear });
+        } else if (restoration && (normalized[preference] !== undefined || key === term || clearOn.includes(key))) {
+          saveRestoration(null);
         }
       }
       saveInputs(normalized);
@@ -193,7 +204,6 @@ function App() {
   }
 
   function reset() {
-    setRestoration(null);
     setCalculatorSessions((previous) => ({
       ...previous,
       [sessionKey]: {},
