@@ -78,6 +78,23 @@ test('large mortgage extras survive shared links and cannot overpay the balance'
   checkLoanTotals(result);
 });
 
+test('large one-time payments apply in the selected year and cannot overpay the balance', () => {
+  const data = normalizeInputs('mortgage', { oneTimePayment: 120_000.25, oneTimePaymentYear: 2, interestRate: 0 });
+  const link = scenarioUrl(new URL('https://example.test/'), 'mortgage', data);
+  assert.deepEqual(parseScenario(new URL(link)), { type: 'mortgage', data });
+  const result = calculateMortgage(data);
+  assert.equal(result.schedule[0].balance, 232_000);
+  assert.equal(result.schedule[1].balance, 103_999.75);
+  checkLoanTotals(result);
+
+  const largest = normalizeInputs('mortgage', { ...data, oneTimePayment: 100_000_000 });
+  assert.equal(largest.oneTimePayment, 100_000_000);
+  const paid = calculateMortgage(largest);
+  assert.equal(paid.periods, 24);
+  assert.equal(paid.totalPaid, 240_000);
+  checkLoanTotals(paid);
+});
+
 test('mortgage balances compare all frequencies at the same payoff date', () => {
   const inputs = { ...calculators.mortgage.defaults, extraPayment: 1000 };
   const accelerated = calculateMortgage({ ...inputs, paymentFrequency: 'biweekly' });
