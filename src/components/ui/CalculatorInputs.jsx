@@ -353,7 +353,7 @@ function NumericField({ field, value, max, onChange, history, setHistory }) {
   };
   // Keep an expanded range steady while the slider is being adjusted.
   const [expandedMax, setExpandedMax] = useState(() => sliderMax === undefined ? null : rangeLimit(value));
-  const upper = expandedMax === null ? max : Math.max(expandedMax, rangeLimit(value));
+  const upper = expandedMax === null ? max : Math.min(max, Math.max(expandedMax, rangeLimit(value)));
   const boundLabel = (amount) => unit === '$' ? formatMoney(amount, !Number.isInteger(amount)) : `${displayValue(amount)}${unit === '%' ? '%' : ''}`;
   const sliderValueLabel = (amount) => unit === 'mo' ? `${amount} ${amount === 1 ? 'month' : 'months'}` : boundLabel(amount);
 
