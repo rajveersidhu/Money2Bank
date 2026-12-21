@@ -170,6 +170,12 @@ function App() {
     }
   }
 
+  function dismissRestoration() {
+    const next = { ...rawInputs };
+    delete next.restoration;
+    saveInputs(next);
+  }
+
   function updateHistory(field, history) {
     setCalculatorSessions((previous) => {
       const previousSession = previous[sessionKey];
@@ -258,6 +264,7 @@ function App() {
               updateHistory={updateHistory}
               rateField={adjustmentFields?.rate}
               termAdjustment={termNotice}
+              dismissRestoration={dismissRestoration}
             />
           </CalculatorResults>
           {type === 'mortgage' && <MortgageComparison inputs={details.inputs} currentResult={details.result} dark={dark} />}
