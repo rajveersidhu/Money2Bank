@@ -188,6 +188,26 @@ test('large initial investments and contributions keep their full value in proje
   checkGrowthTotals(projection, largest.initialAmount);
 });
 
+test('extended investment horizons round-trip and keep projected balances within cent precision', () => {
+  const data = normalizeInputs('investment', { years: 75, returnRate: 0 });
+  assert.equal(data.years, 75);
+  assert.equal(calculateInvestment(data).balance, 460_000);
+  const link = scenarioUrl(new URL('https://example.test/'), 'investment', data);
+  assert.deepEqual(parseScenario(new URL(link)), { type: 'investment', data });
+  assert.equal(normalizeInputs('investment', { years: 101, returnRate: 0 }).years, 100);
+
+  const large = { initialAmount: 100_000_000, monthlyContribution: 100_000, returnRate: 25, years: 100 };
+  const nominal = normalizeInputs('investment', large);
+  const effective = normalizeInputs('investment', { ...large, rateBasis: 'effective' });
+  assert.ok(nominal.years > 40 && nominal.years < effective.years);
+  for (const inputs of [nominal, effective]) {
+    const result = calculateInvestment(inputs);
+    assert.ok(result.balance <= 10_000_000_000_000);
+    assert.ok(calculateInvestment({ ...inputs, years: inputs.years + 1 }).balance > 10_000_000_000_000);
+    checkGrowthTotals(result, inputs.initialAmount);
+  }
+});
+
 test('savings includes the final partial year and credits beginning-of-month deposits', () => {
   const result = calculateSavings({ targetAmount: 2100, startingBalance: 0, monthlySavings: 500, interestRate: 12 });
   assert.equal(result.month, 5);

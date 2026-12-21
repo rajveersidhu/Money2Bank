@@ -1,4 +1,4 @@
-import { calculateInvestment, calculateLoan, calculateMortgage, calculateSavings } from './calculations.js';
+import { calculateInvestment, calculateLoan, calculateMortgage, calculateSavings, investmentHorizonMax } from './calculations.js';
 
 const money = (key, label, min, max, step) => ({ key, label, min, max, step, unit: '$' });
 const years = (key, label, max) => ({ key, label, min: 1, max, step: 1, unit: 'yrs' });
@@ -71,7 +71,7 @@ export const calculators = {
     fields: [
       { ...money('initialAmount', 'Initial investment', 0, 100_000_000, 500), sliderMax: 100_000 },
       { ...money('monthlyContribution', 'Monthly contribution', 0, 100_000, 50), sliderMax: 5_000 },
-      years('years', 'Time horizon', 40),
+      { ...years('years', 'Time horizon', investmentHorizonMax), sliderMax: 40 },
       rate('returnRate', 'Annual return', 0, 25),
     ],
     choice: {
@@ -131,6 +131,8 @@ export function normalizeInputs(type, raw) {
     inputs.paymentFrequency = raw.paymentFrequency;
   }
   if (choice?.options.some(([value]) => value === raw?.[choice.key])) inputs[choice.key] = raw[choice.key];
+  // The projection limit depends on the normalized rate and rate basis.
+  if (type === 'investment') inputs.years = Math.min(inputs.years, investmentHorizonMax(inputs));
   return inputs;
 }
 
