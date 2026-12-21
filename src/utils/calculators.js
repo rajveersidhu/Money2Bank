@@ -81,7 +81,7 @@ export const calculators = {
     inputDescription: 'Set your target and how much you plan to save.',
     defaults: { targetAmount: 50000, startingBalance: 0, monthlySavings: 500, interestRate: 3, rateBasis: 'nominal' },
     fields: [
-      money('targetAmount', 'Target amount', 1000, 200000, 1000),
+      { ...money('targetAmount', 'Target amount', 1_000, 100_000_000, 1_000), sliderMax: 200_000 },
       money('startingBalance', 'Starting balance', 0, 200000, 1000),
       { ...money('monthlySavings', 'Monthly deposit', 0, 100_000, 50), sliderMax: 5_000 },
       rate('interestRate', 'Annual interest rate', 0, 25, 8),
