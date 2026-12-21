@@ -48,7 +48,7 @@ export const calculators = {
     inputDescription: 'Enter the amount, term in months, and annual interest rate.',
     defaults: { loanAmount: 25000, loanMonths: 60, interestRate: 5.5 },
     fields: [
-      money('loanAmount', 'Loan amount', 1000, 100000, 500),
+      { ...money('loanAmount', 'Loan amount', 1_000, 100_000_000, 500), sliderMax: 100_000 },
       { key: 'loanMonths', label: 'Loan term', min: 1, max: 360, step: 1, unit: 'mo' },
       rate('interestRate', 'Interest rate', 0, 50, 25),
     ],
