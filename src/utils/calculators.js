@@ -35,7 +35,7 @@ export const calculators = {
     },
     extraFields: [
       { ...money('extraPayment', 'Extra per payment', 0, 100_000_000, 50), sliderMax: 15_000 },
-      money('oneTimePayment', 'One-time payment', 0, 100000, 1000),
+      { ...money('oneTimePayment', 'One-time payment', 0, 100_000_000, 1_000), sliderMax: 100_000 },
       { ...years('oneTimePaymentYear', 'Apply at end of year', 'loanTerm'), unit: '' },
     ],
     calculate: calculateMortgage,
