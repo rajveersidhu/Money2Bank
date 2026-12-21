@@ -4,8 +4,15 @@ const money = (key, label, min, max, step) => ({ key, label, min, max, step, uni
 const years = (key, label, max) => ({ key, label, min: 1, max, step: 1, unit: 'yrs' });
 const rate = (key, label, min, max, sliderMax, step = 0.1) => ({ key, label, min, max, step, sliderMax, unit: '%' });
 
-// Leave room for lifetime interest at the longest term and highest supported mortgage rate.
 const maxCurrencyAmount = 5_000_000_000_000;
+const defaultMortgageSliderMax = 50;
+const maxMortgageYears = 100;
+
+function mortgageTermMax({ homePrice, downPayment }) {
+  const principal = Math.max(1, homePrice - downPayment);
+  // Keep lifetime payments within the existing cent-precision range for very large mortgages.
+  return Math.min(maxMortgageYears, Math.floor(maxCurrencyAmount * defaultMortgageSliderMax / principal));
+}
 
 export const mortgageFrequencies = [
   ['monthly', 'Monthly'],
@@ -26,7 +33,7 @@ export const calculators = {
     fields: [
       money('homePrice', 'Home price', 0.01, maxCurrencyAmount),
       money('downPayment', 'Down payment', 0, 'homePrice'),
-      years('loanTerm', 'Amortization period', 50),
+      { ...years('loanTerm', 'Amortization period', mortgageTermMax), sliderMax: defaultMortgageSliderMax },
       rate('interestRate', 'Interest rate', 0, 25, 12, 0.125),
     ],
     choice: {
@@ -100,6 +107,7 @@ export function isCalculator(value) {
 }
 
 export function fieldMax(field, inputs) {
+  if (typeof field.max === 'function') return field.max(inputs);
   return typeof field.max === 'string' ? inputs[field.max] : field.max;
 }
 

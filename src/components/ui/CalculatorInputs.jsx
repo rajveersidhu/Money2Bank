@@ -374,7 +374,11 @@ function NumericField({ field, value, max, onChange, history, setHistory }) {
 
   const incomplete = draft !== null && /^-?\.?$/.test(draft.text.trim());
   const error = draft !== null && (showError || !incomplete) && readNumber(draft.text).error;
-  const hint = unit === '$' && sliderMax !== undefined ? `Type an amount up to ${formatMoney(max)}.` : null;
+  let hint;
+  if (sliderMax !== undefined) {
+    if (unit === '$') hint = `Type an amount up to ${formatMoney(max)}.`;
+    if (unit === 'yrs' && max > sliderMax) hint = `Type a term up to ${max} years.`;
+  }
 
   function applyDraft(next, finalize = false) {
     const { error: message, number } = readNumber(next.text);
@@ -387,7 +391,7 @@ function NumericField({ field, value, max, onChange, history, setHistory }) {
 
   return (
     <div className="number-field">
-      <div className={unit === '$' ? 'field-top money-field-top' : 'field-top'} data-large-amount={hint ? '' : undefined}>
+      <div className={unit === '$' ? 'field-top money-field-top' : 'field-top'} data-large-amount={hint && unit === '$' ? '' : undefined}>
         <label htmlFor={id}>{label}</label>
         <span className="numeric-box glass-control"><GlassFinish />
           {unit === '$' && <span aria-hidden="true">$</span>}
