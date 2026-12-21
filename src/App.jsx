@@ -92,6 +92,7 @@ function App() {
   const [location, setLocation] = useState(readLocation);
   const [calculatorSessions, setCalculatorSessions] = useBrowserStorage('sessionStorage', 'money2bank.calculatorSessions.v1', {});
   const [resetCount, setResetCount] = useState(0);
+  const [amortizationChange, setAmortizationChange] = useState(null);
   const { type, scenario, sessionKey } = location;
   const config = calculators[type];
   const Icon = icons[type];
@@ -100,6 +101,7 @@ function App() {
 
   useEffect(() => {
     function onHashChange() {
+      setAmortizationChange(null);
       setLocation(readLocation());
     }
     window.addEventListener('hashchange', onHashChange);
@@ -112,6 +114,7 @@ function App() {
     const hash = event.currentTarget.hash;
     if (window.location.hash === hash) return;
     window.history.pushState(null, '', hash);
+    setAmortizationChange(null);
     setLocation(readLocation());
   }, []);
 
@@ -158,11 +161,23 @@ function App() {
       next.downPayment = previousDownPayment;
     }
     if (inputs[key] !== value || next.downPayment !== inputs.downPayment) {
-      saveInputs(normalizeInputs(type, next));
+      const normalized = normalizeInputs(type, next);
+      if (type === 'mortgage') {
+        if (key === 'interestRate' && normalized.interestRate > inputs.interestRate && normalized.loanTerm < inputs.loanTerm) {
+          setAmortizationChange((previous) => ({
+            from: previous?.to === inputs.loanTerm ? previous.from : inputs.loanTerm,
+            to: normalized.loanTerm,
+          }));
+        } else if (key === 'loanTerm' || key === 'homePrice' || key === 'downPayment') {
+          setAmortizationChange(null);
+        }
+      }
+      saveInputs(normalized);
     }
   }
 
   function reset() {
+    setAmortizationChange(null);
     setCalculatorSessions((previous) => ({
       ...previous,
       [sessionKey]: {},
@@ -208,6 +223,7 @@ function App() {
               reset={reset}
               histories={session?.histories}
               updateHistory={updateHistory}
+              amortizationChange={type === 'mortgage' ? amortizationChange : undefined}
             />
           </CalculatorResults>
           {type === 'mortgage' && <MortgageComparison inputs={details.inputs} currentResult={details.result} dark={dark} />}
