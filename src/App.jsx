@@ -24,7 +24,10 @@ function readLocation() {
   const scenario = parseScenario(window.location);
   const type = scenario?.type ?? (isCalculator(tool) ? tool : 'mortgage');
   const sessionKey = scenario ? window.location.href : type;
-  return { type, scenario, sessionKey };
+  const sharedLink = scenario && termAdjustmentFields[type]
+    ? scenarioUrl(window.location, type, scenario.data)
+    : null;
+  return { type, scenario, sessionKey, sharedLink };
 }
 
 const Sidebar = memo(function Sidebar({ active, navigate }) {
@@ -91,12 +94,12 @@ function ShareButton({ type, inputs }) {
 }
 
 function App() {
-  const [saved, saveScenario] = useSavedScenarios();
   const [isDark, setDark] = useBrowserStorage('localStorage', 'darkMode', false);
   const [location, setLocation] = useState(readLocation);
   const [calculatorSessions, setCalculatorSessions] = useBrowserStorage('sessionStorage', 'money2bank.calculatorSessions.v1', {});
   const [resetCount, setResetCount] = useState(0);
-  const { type, scenario, sessionKey } = location;
+  const { type, scenario, sessionKey, sharedLink } = location;
+  const [saved, saveScenario] = useSavedScenarios(type, sharedLink);
   const config = calculators[type];
   const adjustmentFields = termAdjustmentFields[type];
   const Icon = icons[type];
@@ -126,11 +129,19 @@ function App() {
   }, [type]);
 
   const session = calculatorSessions[sessionKey];
-  const rawInputs = session?.sharedInputs ?? scenario?.data ?? saved?.[type];
+  const usesSharedSession = scenario && (!sharedLink || saved === undefined);
+  const rawInputs = usesSharedSession ? session?.sharedInputs ?? scenario.data : saved ?? scenario?.data;
   const inputs = useMemo(() => normalizeInputs(type, rawInputs), [type, rawInputs]);
   const requestedTerm = inputs[adjustmentFields?.preference];
   const effectiveTerm = inputs[adjustmentFields?.term];
-  const restoration = scenario ? session?.restoration : rawInputs?.restoration;
+  const restoration = usesSharedSession ? session?.restoration : rawInputs?.restoration;
+
+  useEffect(() => {
+    if (sharedLink && saved === undefined && session?.sharedInputs) {
+      saveScenario({ ...session.sharedInputs, restoration: session.restoration });
+    }
+  }, [sharedLink, saved, session, saveScenario]);
+
   const restored = effectiveTerm !== undefined && restoration?.term === effectiveTerm;
   const restoredPaymentYear = inputs.oneTimePayment > 0 && inputs.requestedOneTimePaymentYear === undefined &&
     restoration?.paymentYear === inputs.oneTimePaymentYear ? restoration?.paymentYear : undefined;
@@ -149,13 +160,13 @@ function App() {
   const details = deferred.sessionKey === sessionKey ? deferred : snapshot;
 
   function saveInputs(next, nextRestoration) {
-    if (scenario) {
+    if (scenario && !sharedLink) {
       setCalculatorSessions((previous) => ({
         ...previous,
         [sessionKey]: { ...previous[sessionKey], sharedInputs: next, restoration: nextRestoration },
       }));
     } else {
-      saveScenario(type, nextRestoration ? { ...next, restoration: nextRestoration } : next);
+      saveScenario(nextRestoration ? { ...next, restoration: nextRestoration } : next);
     }
   }
 
@@ -202,7 +213,9 @@ function App() {
       ...previous,
       [sessionKey]: {},
     }));
-    if (!scenario) saveInputs(config.defaults);
+    // Record the reset so a previous tab's session copy cannot reappear.
+    if (sharedLink) saveScenario(null);
+    else if (!scenario) saveInputs(config.defaults);
     setResetCount((count) => count + 1);
   }
 
