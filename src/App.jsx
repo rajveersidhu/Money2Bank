@@ -130,7 +130,7 @@ function App() {
   const inputs = useMemo(() => normalizeInputs(type, rawInputs), [type, rawInputs]);
   const requestedTerm = inputs[adjustmentFields?.preference];
   const effectiveTerm = inputs[adjustmentFields?.term];
-  const restoration = session?.restoration;
+  const restoration = scenario ? session?.restoration : rawInputs?.restoration;
   const restored = effectiveTerm !== undefined && restoration?.term === effectiveTerm;
   const restoredPaymentYear = inputs.oneTimePayment > 0 && inputs.requestedOneTimePaymentYear === undefined &&
     restoration?.paymentYear === inputs.oneTimePaymentYear ? restoration?.paymentYear : undefined;
@@ -148,14 +148,14 @@ function App() {
   // Keep the main estimate current and never show another calculator's details.
   const details = deferred.sessionKey === sessionKey ? deferred : snapshot;
 
-  function saveInputs(next) {
+  function saveInputs(next, nextRestoration) {
     if (scenario) {
       setCalculatorSessions((previous) => ({
         ...previous,
-        [sessionKey]: { ...previous[sessionKey], sharedInputs: next },
+        [sessionKey]: { ...previous[sessionKey], sharedInputs: next, restoration: nextRestoration },
       }));
     } else {
-      saveScenario(type, next);
+      saveScenario(type, nextRestoration ? { ...next, restoration: nextRestoration } : next);
     }
   }
 
@@ -169,13 +169,6 @@ function App() {
     });
   }
 
-  function saveRestoration(restoration) {
-    setCalculatorSessions((previous) => ({
-      ...previous,
-      [sessionKey]: { ...previous[sessionKey], restoration },
-    }));
-  }
-
   function update(key, value, previousDownPayment) {
     const next = { ...inputs, [key]: value };
     // Recover the down payment changed by a price edit without replacing a later independent edit.
@@ -187,6 +180,7 @@ function App() {
       if (key === adjustmentFields?.term) delete next[adjustmentFields.preference];
       if (key === 'oneTimePaymentYear') delete next.requestedOneTimePaymentYear;
       const normalized = normalizeInputs(type, next);
+      let nextRestoration = restoration;
       if (adjustmentFields) {
         const { term, preference, clearOn } = adjustmentFields;
         const restored = key !== term && normalized[term] === inputs[preference];
@@ -194,12 +188,12 @@ function App() {
           normalized.oneTimePaymentYear > inputs.oneTimePaymentYear && normalized.oneTimePaymentYear === inputs.requestedOneTimePaymentYear
           ? normalized.oneTimePaymentYear : undefined;
         if (restored || restoredPaymentYear !== undefined) {
-          saveRestoration({ term: restored ? normalized[term] : undefined, paymentYear: restoredPaymentYear });
+          nextRestoration = { term: restored ? normalized[term] : undefined, paymentYear: restoredPaymentYear };
         } else if (restoration && (normalized[preference] !== undefined || key === term || clearOn.includes(key))) {
-          saveRestoration(null);
+          nextRestoration = undefined;
         }
       }
-      saveInputs(normalized);
+      saveInputs(normalized, nextRestoration);
     }
   }
 
