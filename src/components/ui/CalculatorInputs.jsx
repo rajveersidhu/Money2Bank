@@ -458,6 +458,11 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
             {termAdjustment.restored && ' '}
             <strong>Original one-time payment restored to the end of year {termAdjustment.restoredPaymentYear}.</strong>
           </>}
+          {termAdjustment?.movedPaymentYear && <>
+            {termAdjustment.to !== undefined && ' '}
+            <strong>One-time payment moved from year {termAdjustment.movedPaymentYear.from} to year {termAdjustment.movedPaymentYear.to}.</strong>
+            {' '}The original year falls after the end of the shorter amortization period.
+          </>}
         </p>
       )}
     </div>
@@ -465,6 +470,12 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
 }
 
 export default function CalculatorInputs({ config, inputs, update, reset, histories, updateHistory, rateField, termAdjustment }) {
+  const paymentYearMoved = inputs.oneTimePayment > 0 && inputs.requestedOneTimePaymentYear > inputs.oneTimePaymentYear;
+  const rateNotice = paymentYearMoved ? {
+    ...termAdjustment,
+    movedPaymentYear: { from: inputs.requestedOneTimePaymentYear, to: inputs.oneTimePaymentYear },
+  } : termAdjustment;
+
   function field(definition) {
     const Field = definition.step === undefined ? MoneyEntry : NumericField;
     return (
@@ -477,7 +488,7 @@ export default function CalculatorInputs({ config, inputs, update, reset, histor
         downPayment={definition.key === 'homePrice' ? inputs.downPayment : undefined}
         history={histories?.[definition.key] ?? emptyHistory}
         setHistory={(history) => updateHistory(definition.key, history)}
-        termAdjustment={definition.key === rateField ? termAdjustment : undefined}
+        termAdjustment={definition.key === rateField ? rateNotice : undefined}
       />
     );
   }
