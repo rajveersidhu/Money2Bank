@@ -96,7 +96,7 @@ function App() {
   const [location, setLocation] = useState(readLocation);
   const [calculatorSessions, setCalculatorSessions] = useBrowserStorage('sessionStorage', 'money2bank.calculatorSessions.v1', {});
   const [resetCount, setResetCount] = useState(0);
-  const [termAdjustment, setTermAdjustment] = useState(null);
+  const [restoration, setRestoration] = useState(null);
   const { type, scenario, sessionKey } = location;
   const config = calculators[type];
   const adjustmentFields = termAdjustmentFields[type];
@@ -106,7 +106,7 @@ function App() {
 
   useEffect(() => {
     function onHashChange() {
-      setTermAdjustment(null);
+      setRestoration(null);
       setLocation(readLocation());
     }
     window.addEventListener('hashchange', onHashChange);
@@ -119,7 +119,7 @@ function App() {
     const hash = event.currentTarget.hash;
     if (window.location.hash === hash) return;
     window.history.pushState(null, '', hash);
-    setTermAdjustment(null);
+    setRestoration(null);
     setLocation(readLocation());
   }, []);
 
@@ -131,6 +131,13 @@ function App() {
   const session = calculatorSessions[sessionKey];
   const rawInputs = session?.sharedInputs ?? scenario?.data ?? saved?.[type];
   const inputs = useMemo(() => normalizeInputs(type, rawInputs), [type, rawInputs]);
+  const requestedTerm = inputs[adjustmentFields?.preference];
+  const effectiveTerm = inputs[adjustmentFields?.term];
+  const termNotice = requestedTerm > effectiveTerm ? {
+    from: requestedTerm,
+    to: effectiveTerm,
+    restoredPaymentYear: restoration?.restoredPaymentYear,
+  } : restoration;
   const result = useMemo(() => config.calculate(inputs), [config, inputs]);
   const snapshot = useMemo(() => ({ sessionKey, inputs, result }), [sessionKey, inputs, result]);
   const deferred = useDeferredValue(snapshot);
@@ -170,20 +177,15 @@ function App() {
       if (key === 'oneTimePaymentYear') delete next.requestedOneTimePaymentYear;
       const normalized = normalizeInputs(type, next);
       if (adjustmentFields) {
-        const { rate, term, preference, clearOn } = adjustmentFields;
-        const restored = key !== term && normalized[term] > inputs[term];
+        const { term, preference, clearOn } = adjustmentFields;
+        const restored = key !== term && normalized[term] === inputs[preference];
         const restoredPaymentYear = type === 'mortgage' && key !== 'oneTimePaymentYear' && normalized.oneTimePayment > 0 &&
           normalized.oneTimePaymentYear > inputs.oneTimePaymentYear && normalized.oneTimePaymentYear === inputs.requestedOneTimePaymentYear
           ? normalized.oneTimePaymentYear : undefined;
         if (restored || restoredPaymentYear !== undefined) {
-          setTermAdjustment({ from: inputs[term], to: restored ? normalized[term] : undefined, restored, restoredPaymentYear });
-        } else if (key === rate && normalized[rate] > inputs[rate] && normalized[term] < inputs[term]) {
-          setTermAdjustment((previous) => ({
-            from: normalized[preference] ?? (previous?.to === inputs[term] ? previous.from : inputs[term]),
-            to: normalized[term],
-          }));
-        } else if (key === term || clearOn.includes(key)) {
-          setTermAdjustment(null);
+          setRestoration({ to: restored ? normalized[term] : undefined, restored, restoredPaymentYear });
+        } else if (normalized[preference] !== undefined || key === term || clearOn.includes(key)) {
+          setRestoration(null);
         }
       }
       saveInputs(normalized);
@@ -191,7 +193,7 @@ function App() {
   }
 
   function reset() {
-    setTermAdjustment(null);
+    setRestoration(null);
     setCalculatorSessions((previous) => ({
       ...previous,
       [sessionKey]: {},
@@ -238,7 +240,7 @@ function App() {
               histories={session?.histories}
               updateHistory={updateHistory}
               rateField={adjustmentFields?.rate}
-              termAdjustment={termAdjustment}
+              termAdjustment={termNotice}
             />
           </CalculatorResults>
           {type === 'mortgage' && <MortgageComparison inputs={details.inputs} currentResult={details.result} dark={dark} />}
