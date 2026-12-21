@@ -15,7 +15,7 @@ import { calculators, isCalculator, normalizeInputs, parseScenario, scenarioUrl 
 const icons = { mortgage: House, loan: Landmark, investment: ChartNoAxesCombined, savings: PiggyBank };
 const order = ['mortgage', 'investment', 'loan', 'savings'];
 const termAdjustmentFields = {
-  mortgage: { rate: 'interestRate', term: 'loanTerm', preference: 'requestedLoanTerm', clearOn: ['homePrice', 'downPayment', 'oneTimePaymentYear'] },
+  mortgage: { rate: 'interestRate', term: 'loanTerm', preference: 'requestedLoanTerm' },
   investment: { rate: 'returnRate', term: 'years', preference: 'requestedYears', clearOn: ['initialAmount', 'monthlyContribution', 'rateBasis'] },
 };
 const restorationDismissals = {
@@ -36,6 +36,24 @@ function getAdjustments(inputs, fields) {
 
 function matchesAdjustment(adjustment, dismissal) {
   return adjustment && adjustment.from === dismissal?.from && adjustment.to === dismissal.to;
+}
+
+function updateMortgageRestoration(key, inputs, normalized, restoration) {
+  const restoredTerm = normalized.loanTerm === inputs.requestedLoanTerm;
+  const restoredPaymentYear = normalized.oneTimePayment > 0 &&
+    normalized.oneTimePaymentYear > inputs.oneTimePaymentYear &&
+    normalized.oneTimePaymentYear === inputs.requestedOneTimePaymentYear;
+  const term = key === 'loanTerm' ? undefined : restoredTerm ? normalized.loanTerm : restoration?.term;
+  const paymentYear = key === 'oneTimePaymentYear' ? undefined
+    : restoredPaymentYear ? normalized.oneTimePaymentYear : restoration?.paymentYear;
+  if (term === undefined && paymentYear === undefined) return undefined;
+  return {
+    term,
+    paymentYear,
+    dismissedTerm: term !== undefined && !restoredTerm ? restoration?.dismissedTerm ?? restoration?.dismissed : undefined,
+    dismissedPaymentYear: paymentYear !== undefined && !restoredPaymentYear
+      ? restoration?.dismissedPaymentYear ?? restoration?.dismissed : undefined,
+  };
 }
 
 function readLocation() {
@@ -236,14 +254,13 @@ function App() {
       if (key === 'oneTimePaymentYear') delete next.requestedOneTimePaymentYear;
       const normalized = normalizeInputs(type, next);
       let nextRestoration = restoration;
-      if (adjustmentFields) {
+      if (type === 'mortgage') {
+        nextRestoration = updateMortgageRestoration(key, inputs, normalized, restoration);
+      } else if (adjustmentFields) {
         const { term, preference, clearOn } = adjustmentFields;
         const restored = key !== term && normalized[term] === inputs[preference];
-        const restoredPaymentYear = type === 'mortgage' && key !== 'oneTimePaymentYear' && normalized.oneTimePayment > 0 &&
-          normalized.oneTimePaymentYear > inputs.oneTimePaymentYear && normalized.oneTimePaymentYear === inputs.requestedOneTimePaymentYear
-          ? normalized.oneTimePaymentYear : undefined;
-        if (restored || restoredPaymentYear !== undefined) {
-          nextRestoration = { term: restored ? normalized[term] : undefined, paymentYear: restoredPaymentYear };
+        if (restored) {
+          nextRestoration = { term: normalized[term] };
         } else if (restoration && (normalized[preference] !== undefined || key === term || clearOn.includes(key))) {
           nextRestoration = undefined;
         }
