@@ -146,7 +146,6 @@ function App() {
   const [saved, saveScenario, resetScenario] = useSavedScenarios(type, sharedLink);
   const config = calculators[type];
   const adjustmentFields = termAdjustmentFields[type];
-  const storesSharedEdits = scenario && adjustmentFields;
   const Icon = icons[type];
   const dark = isDark === true;
   const previousType = useRef(type);
@@ -175,19 +174,22 @@ function App() {
 
   const resetId = saved?.resetId;
   const session = calculatorSessions[sessionKey]?.resetId === resetId ? calculatorSessions[sessionKey] : undefined;
-  const usesSharedSession = scenario && (!storesSharedEdits || saved === undefined);
-  const rawInputs = usesSharedSession ? session?.sharedInputs ?? scenario.data : saved ?? scenario?.data;
+  const legacySharedInputs = scenario && saved?.histories === undefined && (!adjustmentFields || saved === undefined)
+    ? session?.sharedInputs : undefined;
+  const rawInputs = legacySharedInputs ?? saved ?? scenario?.data;
   const inputs = useMemo(() => normalizeInputs(type, rawInputs), [type, rawInputs]);
-  const restoration = usesSharedSession ? session?.restoration : rawInputs?.restoration;
+  const restoration = legacySharedInputs ? session?.restoration : rawInputs?.restoration;
   const dismissed = rawInputs?.dismissedAdjustments;
 
   useEffect(() => {
-    if (storesSharedEdits && saved === undefined && session?.sharedInputs) {
-      saveScenario((current) => current === undefined
-        ? { ...session.sharedInputs, restoration: session.restoration }
-        : current);
+    if (saved?.histories === undefined && (legacySharedInputs || session?.histories)) {
+      saveScenario((current) => {
+        if (current?.histories !== undefined) return current;
+        const legacy = legacySharedInputs && { ...legacySharedInputs, restoration: session?.restoration };
+        return { ...rawInputs, ...current, ...legacy, histories: session?.histories ?? {} };
+      });
     }
-  }, [storesSharedEdits, saved, session, saveScenario]);
+  }, [legacySharedInputs, rawInputs, saved, session, saveScenario]);
 
   const adjustments = getAdjustments(inputs, adjustmentFields);
   const restorations = getRestorations(inputs, adjustmentFields, restoration);
@@ -218,21 +220,11 @@ function App() {
   const details = deferred.sessionKey === sessionKey ? deferred : snapshot;
 
   function saveInputs(edit) {
-    if (scenario && !storesSharedEdits) {
-      setCalculatorSessions((previous) => {
-        const tab = previous[sessionKey]?.resetId === resetId ? previous[sessionKey] : undefined;
-        const current = tab?.sharedInputs ?? scenario.data;
-        const next = edit(current);
-        if (next === current) return previous;
-        return { ...previous, [sessionKey]: { ...tab, sharedInputs: next, resetId } };
-      });
-    } else {
-      saveScenario((stored) => {
-        const current = stored === undefined ? rawInputs : stored ?? scenario?.data;
-        const next = edit(current);
-        return next === current ? stored : next;
-      });
-    }
+    saveScenario((stored) => {
+      const current = stored === undefined ? rawInputs : stored ?? scenario?.data;
+      const next = edit(current);
+      return next === current ? stored : next;
+    });
   }
 
   function setNoticeDismissed(kind, hide) {
@@ -254,26 +246,26 @@ function App() {
     });
   }
 
-  function updateHistory(field, history) {
-    setCalculatorSessions((previous) => {
-      const previousSession = previous[sessionKey]?.resetId === resetId ? previous[sessionKey] : undefined;
-      return {
-        ...previous,
-        [sessionKey]: { ...previousSession, resetId, histories: { ...previousSession?.histories, [field]: history } },
-      };
-    });
-  }
-
-  function update(key, value, previousDownPayment) {
+  function update(key, value, previousDownPayment, editHistory) {
     saveInputs((current) => {
       const inputs = normalizeInputs(type, current);
+      let histories = current?.histories;
+      if (editHistory) {
+        const history = histories?.[key] ?? { undo: [], redo: [] };
+        const nextHistory = editHistory(history, inputs[key], key === 'homePrice' ? inputs.downPayment : undefined);
+        if (nextHistory === undefined) return current;
+        if (nextHistory !== history) histories = { ...histories, [key]: nextHistory };
+      }
+      if (value === undefined) return histories === current?.histories ? current : { ...current, ...inputs, histories };
       const next = { ...inputs, [key]: value };
       // Recover the down payment changed by a price edit without replacing a later independent edit.
       if (key === 'homePrice' && previousDownPayment !== undefined &&
           inputs.downPayment === Math.min(previousDownPayment, inputs.homePrice)) {
         next.downPayment = previousDownPayment;
       }
-      if (inputs[key] === value && next.downPayment === inputs.downPayment) return current;
+      if (inputs[key] === value && next.downPayment === inputs.downPayment) {
+        return histories === current?.histories ? current : { ...current, ...inputs, histories };
+      }
       if (key === adjustmentFields?.term) delete next[adjustmentFields.preference];
       if (key === 'oneTimePaymentYear') delete next.requestedOneTimePaymentYear;
       const normalized = normalizeInputs(type, next);
@@ -295,7 +287,7 @@ function App() {
         Object.entries(getAdjustments(normalized, adjustmentFields))
           .filter(([kind, adjustment]) => matchesAdjustment(adjustment, dismissed[kind])),
       );
-      return { ...normalized, restoration: nextRestoration, dismissedAdjustments: nextDismissed };
+      return { ...normalized, restoration: nextRestoration, dismissedAdjustments: nextDismissed, histories: histories ?? {} };
     });
   }
 
@@ -342,8 +334,7 @@ function App() {
               inputs={inputs}
               update={update}
               reset={reset}
-              histories={session?.histories}
-              updateHistory={updateHistory}
+              histories={saved?.histories ?? session?.histories}
               rateField={adjustmentFields?.rate}
               termAdjustment={termNotice}
               setNoticeDismissed={setNoticeDismissed}
