@@ -95,6 +95,27 @@ test('large one-time payments apply in the selected year and cannot overpay the 
   checkLoanTotals(paid);
 });
 
+test('extended mortgage terms survive sharing and set the available prepayment years', () => {
+  const data = normalizeInputs('mortgage', { loanTerm: 75, oneTimePaymentYear: 70, interestRate: 0 });
+  assert.equal(data.loanTerm, 75);
+  assert.equal(data.oneTimePaymentYear, 70);
+  const result = calculateMortgage(data);
+  assert.equal(result.periods, 900);
+  checkLoanTotals(result);
+  const link = scenarioUrl(new URL('https://example.test/'), 'mortgage', data);
+  assert.deepEqual(parseScenario(new URL(link)), { type: 'mortgage', data });
+  assert.equal(normalizeInputs('mortgage', { loanTerm: 101 }).loanTerm, 100);
+});
+
+test('extended terms preserve the supported range for the highest mortgage principals', () => {
+  const data = normalizeInputs('mortgage', { homePrice: 5_000_000_000_000, downPayment: 0, loanTerm: 100, interestRate: 25 });
+  assert.equal(data.loanTerm, 50);
+  const result = calculateMortgage(data);
+  assert.ok(Number.isSafeInteger(cents(result.totalPaid)));
+  checkLoanTotals(result);
+  assert.equal(normalizeInputs('mortgage', { ...data, downPayment: 2_500_000_000_000, loanTerm: 100 }).loanTerm, 100);
+});
+
 test('mortgage balances compare all frequencies at the same payoff date', () => {
   const inputs = { ...calculators.mortgage.defaults, extraPayment: 1000 };
   const accelerated = calculateMortgage({ ...inputs, paymentFrequency: 'biweekly' });
