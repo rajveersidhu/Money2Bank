@@ -15,7 +15,7 @@ import { calculators, isCalculator, normalizeInputs, parseScenario, scenarioUrl 
 const icons = { mortgage: House, loan: Landmark, investment: ChartNoAxesCombined, savings: PiggyBank };
 const order = ['mortgage', 'investment', 'loan', 'savings'];
 const termAdjustmentFields = {
-  mortgage: { rate: 'interestRate', term: 'loanTerm', preference: 'requestedLoanTerm', clearOn: ['homePrice', 'downPayment'] },
+  mortgage: { rate: 'interestRate', term: 'loanTerm', preference: 'requestedLoanTerm', clearOn: ['homePrice', 'downPayment', 'oneTimePaymentYear'] },
   investment: { rate: 'returnRate', term: 'years', preference: 'requestedYears', clearOn: ['initialAmount', 'monthlyContribution', 'rateBasis'] },
 };
 
@@ -167,11 +167,16 @@ function App() {
     }
     if (inputs[key] !== value || next.downPayment !== inputs.downPayment) {
       if (key === adjustmentFields?.term) delete next[adjustmentFields.preference];
+      if (key === 'oneTimePaymentYear') delete next.requestedOneTimePaymentYear;
       const normalized = normalizeInputs(type, next);
       if (adjustmentFields) {
         const { rate, term, preference, clearOn } = adjustmentFields;
-        if (key !== term && normalized[term] > inputs[term]) {
-          setTermAdjustment({ from: inputs[term], to: normalized[term], restored: true });
+        const restored = key !== term && normalized[term] > inputs[term];
+        const restoredPaymentYear = type === 'mortgage' && key !== 'oneTimePaymentYear' && normalized.oneTimePayment > 0 &&
+          normalized.oneTimePaymentYear > inputs.oneTimePaymentYear && normalized.oneTimePaymentYear === inputs.requestedOneTimePaymentYear
+          ? normalized.oneTimePaymentYear : undefined;
+        if (restored || restoredPaymentYear !== undefined) {
+          setTermAdjustment({ from: inputs[term], to: restored ? normalized[term] : undefined, restored, restoredPaymentYear });
         } else if (key === rate && normalized[rate] > inputs[rate] && normalized[term] < inputs[term]) {
           setTermAdjustment((previous) => ({
             from: normalized[preference] ?? (previous?.to === inputs[term] ? previous.from : inputs[term]),
