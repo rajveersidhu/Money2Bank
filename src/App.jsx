@@ -14,6 +14,10 @@ import { calculators, isCalculator, normalizeInputs, parseScenario, scenarioUrl 
 
 const icons = { mortgage: House, loan: Landmark, investment: ChartNoAxesCombined, savings: PiggyBank };
 const order = ['mortgage', 'investment', 'loan', 'savings'];
+const termReductionFields = {
+  mortgage: { rate: 'interestRate', term: 'loanTerm', clearOn: ['homePrice', 'downPayment'] },
+  investment: { rate: 'returnRate', term: 'years', clearOn: ['initialAmount', 'monthlyContribution', 'rateBasis'] },
+};
 
 function readLocation() {
   const tool = new URLSearchParams(window.location.hash.slice(1)).get('tool');
@@ -92,16 +96,17 @@ function App() {
   const [location, setLocation] = useState(readLocation);
   const [calculatorSessions, setCalculatorSessions] = useBrowserStorage('sessionStorage', 'money2bank.calculatorSessions.v1', {});
   const [resetCount, setResetCount] = useState(0);
-  const [amortizationChange, setAmortizationChange] = useState(null);
+  const [termReduction, setTermReduction] = useState(null);
   const { type, scenario, sessionKey } = location;
   const config = calculators[type];
+  const reductionFields = termReductionFields[type];
   const Icon = icons[type];
   const dark = isDark === true;
   const previousType = useRef(type);
 
   useEffect(() => {
     function onHashChange() {
-      setAmortizationChange(null);
+      setTermReduction(null);
       setLocation(readLocation());
     }
     window.addEventListener('hashchange', onHashChange);
@@ -114,7 +119,7 @@ function App() {
     const hash = event.currentTarget.hash;
     if (window.location.hash === hash) return;
     window.history.pushState(null, '', hash);
-    setAmortizationChange(null);
+    setTermReduction(null);
     setLocation(readLocation());
   }, []);
 
@@ -162,14 +167,15 @@ function App() {
     }
     if (inputs[key] !== value || next.downPayment !== inputs.downPayment) {
       const normalized = normalizeInputs(type, next);
-      if (type === 'mortgage') {
-        if (key === 'interestRate' && normalized.interestRate > inputs.interestRate && normalized.loanTerm < inputs.loanTerm) {
-          setAmortizationChange((previous) => ({
-            from: previous?.to === inputs.loanTerm ? previous.from : inputs.loanTerm,
-            to: normalized.loanTerm,
+      if (reductionFields) {
+        const { rate, term, clearOn } = reductionFields;
+        if (key === rate && normalized[rate] > inputs[rate] && normalized[term] < inputs[term]) {
+          setTermReduction((previous) => ({
+            from: previous?.to === inputs[term] ? previous.from : inputs[term],
+            to: normalized[term],
           }));
-        } else if (key === 'loanTerm' || key === 'homePrice' || key === 'downPayment') {
-          setAmortizationChange(null);
+        } else if (key === term || clearOn.includes(key)) {
+          setTermReduction(null);
         }
       }
       saveInputs(normalized);
@@ -177,7 +183,7 @@ function App() {
   }
 
   function reset() {
-    setAmortizationChange(null);
+    setTermReduction(null);
     setCalculatorSessions((previous) => ({
       ...previous,
       [sessionKey]: {},
@@ -223,7 +229,8 @@ function App() {
               reset={reset}
               histories={session?.histories}
               updateHistory={updateHistory}
-              amortizationChange={type === 'mortgage' ? amortizationChange : undefined}
+              rateField={reductionFields?.rate}
+              termReduction={termReduction}
             />
           </CalculatorResults>
           {type === 'mortgage' && <MortgageComparison inputs={details.inputs} currentResult={details.result} dark={dark} />}
