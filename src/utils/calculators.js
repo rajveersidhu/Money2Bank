@@ -83,7 +83,7 @@ export const calculators = {
     fields: [
       money('targetAmount', 'Target amount', 1000, 200000, 1000),
       money('startingBalance', 'Starting balance', 0, 200000, 1000),
-      money('monthlySavings', 'Monthly deposit', 0, 5000, 50),
+      { ...money('monthlySavings', 'Monthly deposit', 0, 100_000, 50), sliderMax: 5_000 },
       rate('interestRate', 'Annual interest rate', 0, 25, 8),
     ],
     choice: {

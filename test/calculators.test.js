@@ -147,6 +147,16 @@ test('savings includes the final partial year and credits beginning-of-month dep
   checkGrowthTotals(result, 0);
 });
 
+test('large monthly savings deposits keep their full value in projections and shared links', () => {
+  const data = normalizeInputs('savings', { monthlySavings: 12_500.25, interestRate: 0 });
+  const result = calculateSavings(data);
+  assert.equal(result.month, 4);
+  assert.equal(result.balance, 50_001);
+  const link = scenarioUrl(new URL('https://example.test/'), 'savings', data);
+  assert.deepEqual(parseScenario(new URL(link)), { type: 'savings', data });
+  assert.equal(normalizeInputs('savings', { monthlySavings: 100_000 }).monthlySavings, 100_000);
+});
+
 test('savings distinguishes an unreachable goal from one already met', () => {
   const inputs = { targetAmount: 1000, startingBalance: 0, monthlySavings: 0, interestRate: 0 };
   const unreachable = calculateSavings(inputs);
