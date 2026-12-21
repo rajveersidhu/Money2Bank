@@ -71,9 +71,7 @@ function readLocation() {
   const scenario = parseScenario(window.location);
   const type = scenario?.type ?? (isCalculator(tool) ? tool : 'mortgage');
   const sessionKey = scenario ? window.location.href : type;
-  const sharedLink = scenario && termAdjustmentFields[type]
-    ? scenarioUrl(window.location, type, scenario.data)
-    : null;
+  const sharedLink = scenario ? scenarioUrl(window.location, type, scenario.data) : null;
   return { type, scenario, sessionKey, sharedLink };
 }
 
@@ -144,11 +142,11 @@ function App() {
   const [isDark, setDark] = useBrowserStorage('localStorage', 'darkMode', false);
   const [location, setLocation] = useState(readLocation);
   const [calculatorSessions, setCalculatorSessions] = useBrowserStorage('sessionStorage', 'money2bank.calculatorSessions.v1', {});
-  const [resetCount, setResetCount] = useState(0);
   const { type, scenario, sessionKey, sharedLink } = location;
-  const [saved, saveScenario] = useSavedScenarios(type, sharedLink);
+  const [saved, saveScenario, resetScenario] = useSavedScenarios(type, sharedLink);
   const config = calculators[type];
   const adjustmentFields = termAdjustmentFields[type];
+  const storesSharedEdits = scenario && adjustmentFields;
   const Icon = icons[type];
   const dark = isDark === true;
   const previousType = useRef(type);
@@ -175,20 +173,21 @@ function App() {
     previousType.current = type;
   }, [type]);
 
-  const session = calculatorSessions[sessionKey];
-  const usesSharedSession = scenario && (!sharedLink || saved === undefined);
+  const resetId = saved?.resetId;
+  const session = calculatorSessions[sessionKey]?.resetId === resetId ? calculatorSessions[sessionKey] : undefined;
+  const usesSharedSession = scenario && (!storesSharedEdits || saved === undefined);
   const rawInputs = usesSharedSession ? session?.sharedInputs ?? scenario.data : saved ?? scenario?.data;
   const inputs = useMemo(() => normalizeInputs(type, rawInputs), [type, rawInputs]);
   const restoration = usesSharedSession ? session?.restoration : rawInputs?.restoration;
   const dismissed = rawInputs?.dismissedAdjustments;
 
   useEffect(() => {
-    if (sharedLink && saved === undefined && session?.sharedInputs) {
+    if (storesSharedEdits && saved === undefined && session?.sharedInputs) {
       saveScenario((current) => current === undefined
         ? { ...session.sharedInputs, restoration: session.restoration }
         : current);
     }
-  }, [sharedLink, saved, session, saveScenario]);
+  }, [storesSharedEdits, saved, session, saveScenario]);
 
   const adjustments = getAdjustments(inputs, adjustmentFields);
   const restorations = getRestorations(inputs, adjustmentFields, restoration);
@@ -219,12 +218,13 @@ function App() {
   const details = deferred.sessionKey === sessionKey ? deferred : snapshot;
 
   function saveInputs(edit) {
-    if (scenario && !sharedLink) {
+    if (scenario && !storesSharedEdits) {
       setCalculatorSessions((previous) => {
-        const current = previous[sessionKey]?.sharedInputs ?? scenario.data;
+        const tab = previous[sessionKey]?.resetId === resetId ? previous[sessionKey] : undefined;
+        const current = tab?.sharedInputs ?? scenario.data;
         const next = edit(current);
         if (next === current) return previous;
-        return { ...previous, [sessionKey]: { ...previous[sessionKey], sharedInputs: next } };
+        return { ...previous, [sessionKey]: { ...tab, sharedInputs: next, resetId } };
       });
     } else {
       saveScenario((stored) => {
@@ -256,10 +256,10 @@ function App() {
 
   function updateHistory(field, history) {
     setCalculatorSessions((previous) => {
-      const previousSession = previous[sessionKey];
+      const previousSession = previous[sessionKey]?.resetId === resetId ? previous[sessionKey] : undefined;
       return {
         ...previous,
-        [sessionKey]: { ...previousSession, histories: { ...previousSession?.histories, [field]: history } },
+        [sessionKey]: { ...previousSession, resetId, histories: { ...previousSession?.histories, [field]: history } },
       };
     });
   }
@@ -304,10 +304,7 @@ function App() {
       ...previous,
       [sessionKey]: {},
     }));
-    // Record the reset so a previous tab's session copy cannot reappear.
-    if (sharedLink) saveScenario(null);
-    else if (!scenario) saveScenario(config.defaults);
-    setResetCount((count) => count + 1);
+    resetScenario(scenario?.data ?? config.defaults);
   }
 
   return (
@@ -340,7 +337,7 @@ function App() {
           {scenario && <p className="shared-message">Shared scenario · Edits here stay separate from your saved inputs.</p>}
           <CalculatorResults type={type} inputs={inputs} result={result} details={details} dark={dark} assumptions={config.assumptions}>
             <CalculatorInputs
-              key={`${sessionKey}-${resetCount}`}
+              key={`${sessionKey}-${resetId ?? ''}`}
               config={config}
               inputs={inputs}
               update={update}
