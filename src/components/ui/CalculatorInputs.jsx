@@ -87,14 +87,25 @@ function moneySnapshot(input, padded, value, downPayment) {
   };
 }
 
-function useFieldDraft(formattedValue, groupMoney, value, onChange, history, setHistory, downPayment) {
+function rebaseMoneySnapshot(snapshot, value, downPayment) {
+  if (snapshot.value === value && snapshot.downPayment === downPayment) return snapshot;
+  return { ...snapshot, text: formatDollarInput(value), padded: false, value, downPayment };
+}
+
+function useFieldDraft(formattedValue, groupMoney, value, onChange, history, setHistory, downPayment, deferCommit = false) {
   const inputRef = useRef(null);
   const [localDraft, setLocalDraft] = useState(null);
+  const [draftHistory, setDraftHistory] = useState(emptyHistory);
   const beforeEdit = useRef(null);
   const focusStart = useRef(null);
   const { undo, redo } = history;
-  const staleDraft = groupMoney && localDraft !== null && localDraft.expectedValue !== value;
-  if (staleDraft) setLocalDraft(null);
+  const hasDraftHistory = draftHistory.undo.length > 0 || draftHistory.redo.length > 0;
+  const keepPendingPrice = deferCommit && hasDraftHistory && readDollarAmount(localDraft?.text ?? '') > 0;
+  const staleDraft = groupMoney && localDraft !== null && localDraft.expectedValue !== value && !keepPendingPrice;
+  if (staleDraft) {
+    setLocalDraft(null);
+    if (hasDraftHistory) setDraftHistory(emptyHistory);
+  }
   const draft = staleDraft ? null : localDraft;
   const displayedValue = draft?.text ?? formattedValue;
   const padded = draft?.padded;
@@ -130,28 +141,58 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange, history, set
     const input = event.currentTarget;
     const previous = beforeEdit.current;
     beforeEdit.current = null;
-    if (!groupMoney || event.nativeEvent.isComposing) return { text: input.value };
+    if (!groupMoney || event.nativeEvent.isComposing) return { draft: { text: input.value } };
 
     const next = formatMoneyEdit(input, event.nativeEvent.inputType, displayedValue, padded);
-    if (displayedValue !== next.text || Boolean(padded) !== Boolean(next.padded)) {
-      setHistory((current, amount, payment) => {
-        if (!previous) return current.redo.length ? { undo: current.undo, redo: [] } : current;
-        const snapshot = previous.value === amount ? previous : {
-          ...previous, value: amount, text: formatDollarInput(amount), padded: false, downPayment: payment,
-        };
-        return { undo: [...current.undo.slice(-99), snapshot], redo: [] };
-      });
+    if (displayedValue === next.text && Boolean(padded) === Boolean(next.padded)) return { draft: next };
+    if (deferCommit) {
+      setDraftHistory((current) => ({
+        undo: previous ? [...current.undo.slice(-99), previous] : current.undo,
+        redo: [],
+      }));
+      return { draft: next };
     }
-    return next;
+    return {
+      draft: next,
+      editHistory: (current, amount, payment) => {
+        if (!previous) return current.redo.length ? { undo: current.undo, redo: [] } : current;
+        return { undo: [...current.undo.slice(-99), rebaseMoneySnapshot(previous, amount, payment)], redo: [] };
+      },
+    };
+  }
+
+  function commitDraftHistory(amount) {
+    if (!hasDraftHistory) return undefined;
+    setDraftHistory(emptyHistory);
+    return (current, savedAmount, payment) => {
+      const first = draftHistory.undo[0];
+      if (first && (first.value !== savedAmount || first.downPayment !== payment)) {
+        // Another tab committed first. Undo should return to that price before older edits.
+        if (amount === savedAmount) return current;
+        return { undo: [...current.undo.slice(-99), rebaseMoneySnapshot(first, savedAmount, payment)], redo: [] };
+      }
+      if (!first && draftHistory.redo.at(-1)?.value !== savedAmount) return current;
+      return { undo: [...current.undo, ...draftHistory.undo].slice(-100), redo: draftHistory.redo };
+    };
   }
 
   function restoreHistory(isRedo) {
     beforeEdit.current = null;
-    const snapshot = (isRedo ? redo : undo).at(-1);
+    const local = (isRedo ? draftHistory.redo : draftHistory.undo).at(-1);
+    const snapshot = local ?? (isRedo && hasDraftHistory ? undefined : (isRedo ? redo : undo).at(-1));
     if (!snapshot) return;
 
     const input = inputRef.current;
     const current = moneySnapshot(input, padded, value, downPayment);
+    if (local) {
+      setDraftHistory(isRedo
+        ? { undo: [...draftHistory.undo, current], redo: draftHistory.redo.slice(0, -1) }
+        : { undo: draftHistory.undo.slice(0, -1), redo: [...draftHistory.redo, current] });
+      setDraft(snapshot);
+      input.focus({ preventScroll: true });
+      return;
+    }
+    if (hasDraftHistory) setDraftHistory(emptyHistory);
     const serializedSnapshot = JSON.stringify(snapshot);
     onChange(snapshot.value, snapshot.downPayment, (latest) => {
       const active = (isRedo ? latest.redo : latest.undo).at(-1);
@@ -159,7 +200,7 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange, history, set
       return isRedo
         ? { undo: [...latest.undo, current], redo: latest.redo.slice(0, -1) }
         : { undo: latest.undo.slice(0, -1), redo: [...latest.redo, current] };
-    });
+    }, true);
     setDraft(snapshot, snapshot.value);
     input.focus({ preventScroll: true });
   }
@@ -188,6 +229,10 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange, history, set
     const start = focusStart.current;
     beforeEdit.current = null;
     setDraft(null);
+    if (hasDraftHistory) {
+      setDraftHistory(emptyHistory);
+      return;
+    }
     if (!start || (groupMoney && !draft)) return;
     if (groupMoney && start.history !== history) {
       const expected = JSON.stringify(history);
@@ -198,9 +243,10 @@ function useFieldDraft(formattedValue, groupMoney, value, onChange, history, set
   }
 
   return {
-    inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, startEditing, cancelEditing,
+    inputRef, draft, setDraft, displayedValue, readEdit, commitDraftHistory, restoreEdit, clearHistory, startEditing, cancelEditing,
     historyActions: {
-      canUndo: undo.length > 0, canRedo: redo.length > 0,
+      canUndo: draftHistory.undo.length > 0 || undo.length > 0,
+      canRedo: draftHistory.redo.length > 0 || (!hasDraftHistory && redo.length > 0),
       undoEdit: () => restoreHistory(false), redoEdit: () => restoreHistory(true),
     },
   };
@@ -255,19 +301,19 @@ function MoneyHistoryButtons({ id, label, actions }) {
 
 function MoneyEntry({ field, value, max, onChange, history, setHistory, downPayment }) {
   const id = useId();
-  const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, historyActions, startEditing, cancelEditing } =
-    useFieldDraft(formatDollarInput(value), true, value, onChange, history, setHistory, downPayment);
+  const isDownPayment = field.key === 'downPayment';
+  const { inputRef, draft, setDraft, displayedValue, readEdit, commitDraftHistory, restoreEdit, clearHistory, historyActions, startEditing, cancelEditing } =
+    useFieldDraft(formatDollarInput(value), true, value, onChange, history, setHistory, downPayment, !isDownPayment);
   const [showError, setShowError] = useState(false);
   const [adjustedPrice, setAdjustedPrice] = useState(null);
-  const isDownPayment = field.key === 'downPayment';
   const percent = isDownPayment ? 100 * value / max : null;
 
-  function applyAmount(amount, editHistory) {
+  function applyAmount(amount, editHistory, immediate = false) {
     setDraft(null);
     setShowError(false);
     if (amount !== value) {
       setAdjustedPrice(downPayment > amount ? amount : null);
-      onChange(amount, undefined, editHistory);
+      onChange(amount, undefined, editHistory, immediate);
     } else if (editHistory) {
       setHistory(editHistory);
     }
@@ -289,11 +335,12 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory, downPaym
   const error = entry && (showError || !/^\.?$/.test(stripDollarPrefix(draft.text))) && entry.error;
 
   function editAmount(event) {
-    const next = readEdit(event);
+    const { draft: next, editHistory } = readEdit(event);
     setAdjustedPrice(null);
     const { amount } = isDownPayment ? readAmount(next.text) : {};
     setDraft(next, amount ?? value);
-    if (amount !== undefined && amount !== value) onChange(amount);
+    if (amount !== undefined) onChange(amount, undefined, editHistory, Boolean(editHistory));
+    else if (editHistory) setHistory(editHistory);
   }
 
   return (
@@ -318,7 +365,7 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory, downPaym
           onBlur={() => {
             if (!entry) return;
             if (entry.error) setShowError(true);
-            else applyAmount(entry.amount);
+            else applyAmount(entry.amount, commitDraftHistory(entry.amount), !isDownPayment);
           }}
           onKeyDown={(event) => {
             restoreEdit(event);
@@ -420,13 +467,16 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
   const describedBy = [error || hint ? `${id}-hint` : null, hasVisibleNotice ? `${id}-adjustment` : null]
     .filter(Boolean).join(' ') || undefined;
 
-  function applyDraft(next, finalize = false) {
+  function applyDraft(next, finalize = false, editHistory) {
     const { error: message, number } = readNumber(next.text);
     setDraft(finalize && !message ? null : next, number ?? value);
     if (finalize) setShowError(Boolean(message));
-    if (message) return;
+    if (message) {
+      if (editHistory) setHistory(editHistory);
+      return;
+    }
     if (finalize && sliderMax !== undefined) setExpandedMax(rangeLimit(number));
-    onChange(number);
+    onChange(number, undefined, editHistory, Boolean(editHistory));
   }
 
   return (
@@ -444,7 +494,10 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
             aria-invalid={error ? true : undefined}
             aria-describedby={describedBy}
             onFocus={startEditing}
-            onChange={(event) => applyDraft(readEdit(event))}
+            onChange={(event) => {
+              const { draft: next, editHistory } = readEdit(event);
+              applyDraft(next, false, editHistory);
+            }}
             onBlur={() => { if (draft !== null) applyDraft(draft, true); }}
             onKeyDown={(event) => {
               restoreEdit(event);
@@ -535,7 +588,7 @@ export default function CalculatorInputs({ config, inputs, update, reset, histor
         field={definition}
         value={inputs[definition.key]}
         max={fieldMax(definition, inputs)}
-        onChange={(value, downPayment, editHistory) => update(definition.key, value, downPayment, editHistory)}
+        onChange={(value, downPayment, editHistory, immediate) => update(definition.key, value, downPayment, editHistory, immediate)}
         downPayment={definition.key === 'homePrice' ? inputs.downPayment : undefined}
         history={histories?.[definition.key] ?? emptyHistory}
         setHistory={(editHistory) => update(definition.key, undefined, undefined, editHistory)}
