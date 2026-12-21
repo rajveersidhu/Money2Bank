@@ -34,7 +34,7 @@ export const calculators = {
       options: [['monthly', 'Monthly'], ['semiannual', 'Twice a year']],
     },
     extraFields: [
-      money('extraPayment', 'Extra per payment', 0, 15000, 50),
+      { ...money('extraPayment', 'Extra per payment', 0, 100_000_000, 50), sliderMax: 15_000 },
       money('oneTimePayment', 'One-time payment', 0, 100000, 1000),
       { ...years('oneTimePaymentYear', 'Apply at end of year', 'loanTerm'), unit: '' },
     ],
