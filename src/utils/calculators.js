@@ -59,7 +59,7 @@ export const calculators = {
     fields: [
       { ...money('loanAmount', 'Loan amount', 1_000, 100_000_000, 500), sliderMax: 100_000 },
       { key: 'loanMonths', label: 'Loan term', min: 1, max: 720, sliderMax: 360, step: 1, unit: 'mo' },
-      rate('interestRate', 'Interest rate', 0, 50, 25),
+      rate('interestRate', 'Interest rate', 0, 100, 25),
     ],
     calculate: calculateLoan,
     assumptions: 'Fixed-rate monthly payments use one-twelfth of the annual interest rate each month. Totals include principal and interest and exclude fees.',
