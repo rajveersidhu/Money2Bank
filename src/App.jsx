@@ -171,7 +171,11 @@ function App() {
     movedPaymentYear: movedPaymentYearDismissed ? undefined : adjustments.movedPaymentYear,
     restoredTerm: restorationDismissed ? undefined : restoredTerm,
     restoredPaymentYear: restorationDismissed ? undefined : restoredPaymentYear,
-    hasDismissed: shortenedTermDismissed || movedPaymentYearDismissed || restorationDismissed,
+    dismissed: {
+      shortenedTerm: shortenedTermDismissed,
+      movedPaymentYear: movedPaymentYearDismissed,
+      restoration: restorationDismissed,
+    },
   };
   const result = useMemo(() => config.calculate(inputs), [config, inputs]);
   const snapshot = useMemo(() => ({ sessionKey, inputs, result }), [sessionKey, inputs, result]);
@@ -195,9 +199,14 @@ function App() {
     else saveInputs(rawInputs, restoration, { ...dismissed, [kind]: adjustments[kind] });
   }
 
-  function showDismissedNotices() {
-    const nextRestoration = restorationDismissed ? { ...restoration, dismissed: undefined } : restoration;
-    saveInputs(rawInputs, nextRestoration);
+  function showDismissedNotice(kind) {
+    if (kind === 'restoration') {
+      saveInputs(rawInputs, { ...restoration, dismissed: undefined }, dismissed);
+    } else {
+      const nextDismissed = { ...dismissed };
+      delete nextDismissed[kind];
+      saveInputs(rawInputs, restoration, nextDismissed);
+    }
   }
 
   function updateHistory(field, history) {
@@ -293,7 +302,7 @@ function App() {
               rateField={adjustmentFields?.rate}
               termAdjustment={termNotice}
               dismissNotice={dismissNotice}
-              showDismissedNotices={showDismissedNotices}
+              showDismissedNotice={showDismissedNotice}
             />
           </CalculatorResults>
           {type === 'mortgage' && <MortgageComparison inputs={details.inputs} currentResult={details.result} dark={dark} />}
