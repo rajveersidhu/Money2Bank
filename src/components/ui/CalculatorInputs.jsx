@@ -378,6 +378,7 @@ function NumericField({ field, value, max, onChange, history, setHistory }) {
   if (sliderMax !== undefined) {
     if (unit === '$') hint = `Type an amount up to ${formatMoney(max)}.`;
     if (unit === 'yrs' && max > sliderMax) hint = `Type a term up to ${max} years.`;
+    if (unit === 'mo' && max > sliderMax) hint = `Type a term up to ${max} months.`;
   }
 
   function applyDraft(next, finalize = false) {

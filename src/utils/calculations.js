@@ -26,6 +26,9 @@ export function amortize({
   const payment = principal > 0 ? Math.max(0.01, regularPayment) : 0;
   const periodRate = periodicRate(annualRate, compoundsPerYear, periodsPerYear);
   const maxPeriods = Math.round(months * periodsPerYear / monthsPerYear);
+  const levelMonthlyPayments = frequency === 'monthly' && extra === 0 && lumpSum === 0 && regularPayment >= 0.01;
+  const logGrowth = levelMonthlyPayments ? Math.log1p(periodRate) : 0;
+  const discountedTerm = logGrowth === 0 ? maxPeriods : -Math.expm1(-maxPeriods * logGrowth);
   const schedule = [];
   const paymentBalances = trackBalances ? [principal] : undefined;
   let balance = principal;
@@ -36,14 +39,21 @@ export function amortize({
 
   while (balance > 0 && periods < maxPeriods) {
     periods++;
-    const interest = balance * periodRate;
-    const lump = periods === lumpYear * periodsPerYear ? lumpSum : 0;
-    const payable = payment + extra + lump - interest;
-    // The last scheduled payment settles any floating-point residue.
-    const remaining = balance - payable;
-    balance = periods === maxPeriods || toCents(remaining) <= 0 ? 0 : remaining;
+    if (levelMonthlyPayments) {
+      // Discount the remaining payments directly so rounding errors don't accumulate over a long term.
+      const left = maxPeriods - periods;
+      const discountedRemaining = logGrowth === 0 ? left : -Math.expm1(-left * logGrowth);
+      balance = principal * (discountedRemaining / discountedTerm);
+      totalInterest = periodRate === 0 ? 0 : payment * periods - (principal - balance);
+    } else {
+      const interest = balance * periodRate;
+      const lump = periods === lumpYear * periodsPerYear ? lumpSum : 0;
+      const payable = payment + extra + lump - interest;
+      const remaining = balance - payable;
+      balance = periods === maxPeriods || toCents(remaining) <= 0 ? 0 : remaining;
+      totalInterest += interest;
+    }
     paymentBalances?.push(toDollars(toCents(balance)));
-    totalInterest += interest;
 
     if (periods % periodsPerYear === 0 || balance === 0) {
       // Derive displayed cash flows from rounded cumulative amounts so each year reconciles.

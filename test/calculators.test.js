@@ -415,6 +415,20 @@ test('saved loan terms in years migrate to months and updated scenarios round-tr
   assert.equal(normalizeInputs('mortgage', { paymentFrequency: 'standardBiweekly' }).paymentFrequency, 'standardBiweekly');
 });
 
+test('extended loan terms round-trip and reconcile at the highest supported amount and rate', () => {
+  const data = normalizeInputs('loan', { loanAmount: 100_000_000, loanMonths: 720, interestRate: 50 });
+  assert.equal(data.loanMonths, 720);
+  const result = calculateLoan(data);
+  assert.equal(result.periods, 720);
+  assert.equal(cents(result.totalPaid), cents(720 * result.payment));
+  assert.equal(result.totalInterest, 2_900_000_000);
+  checkLoanTotals(result);
+  const link = scenarioUrl(new URL('https://example.test/'), 'loan', data);
+  assert.deepEqual(parseScenario(new URL(link)), { type: 'loan', data });
+  assert.equal(normalizeInputs('loan', { loanTerm: 50 }).loanMonths, 600);
+  assert.equal(normalizeInputs('loan', { loanMonths: 721 }).loanMonths, 720);
+});
+
 test('payoff time displays monthly and biweekly periods in elapsed time', () => {
   assert.equal(formatPayoffTime(18, 12), '1 year, 6 months');
   assert.equal(formatPayoffTime(6, 12), '6 months');
