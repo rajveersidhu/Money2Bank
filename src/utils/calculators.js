@@ -74,7 +74,7 @@ export const calculators = {
       { ...money('initialAmount', 'Initial investment', 0, 100_000_000, 500), sliderMax: 100_000 },
       { ...money('monthlyContribution', 'Monthly contribution', 0, 100_000, 50), sliderMax: 5_000 },
       { ...years('years', 'Time horizon', investmentHorizonMax), sliderMax: 40 },
-      rate('returnRate', 'Annual return', 0, 25),
+      rate('returnRate', 'Annual return', 0, 100, 25),
     ],
     choice: {
       key: 'rateBasis', label: 'Return type',

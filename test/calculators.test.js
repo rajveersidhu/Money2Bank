@@ -208,6 +208,21 @@ test('extended investment horizons round-trip and keep projected balances within
   }
 });
 
+test('investment returns above 25% keep their precision and safe projection horizon', () => {
+  const data = normalizeInputs('investment', { years: 1, returnRate: 42.125, rateBasis: 'effective', monthlyContribution: 0 });
+  assert.equal(data.returnRate, 42.125);
+  assert.equal(calculateInvestment(data).balance, 14_212.50);
+  const link = scenarioUrl(new URL('https://example.test/'), 'investment', data);
+  assert.deepEqual(parseScenario(new URL(link)), { type: 'investment', data });
+
+  const largest = normalizeInputs('investment', { initialAmount: 100_000_000, monthlyContribution: 100_000, years: 100, returnRate: 101 });
+  assert.equal(largest.returnRate, 100);
+  assert.ok(largest.years < 40);
+  const projection = calculateInvestment(largest);
+  assert.ok(Number.isSafeInteger(cents(projection.balance)));
+  checkGrowthTotals(projection, largest.initialAmount);
+});
+
 test('savings includes the final partial year and credits beginning-of-month deposits', () => {
   const result = calculateSavings({ targetAmount: 2100, startingBalance: 0, monthlySavings: 500, interestRate: 12 });
   assert.equal(result.month, 5);
