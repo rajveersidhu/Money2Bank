@@ -13,6 +13,10 @@ function read(key) {
   }
 }
 
+function wasReset(entry, stored) {
+  return entry && !entry.reset && entry.resetId !== stored?.resetId;
+}
+
 export function useSavedScenarios(type, sharedLink) {
   const key = sharedLink ? `${sharedKeyPrefix}${sharedLink}` : `${keyPrefix}${type}`;
   const initial = useMemo(() => {
@@ -27,12 +31,15 @@ export function useSavedScenarios(type, sharedLink) {
     const entry = pending.current.get(storageKey);
     if (!entry) return;
     const stored = read(storageKey);
+    const resetElsewhere = wasReset(entry, stored);
+    let inputs = stored;
     // Reapply pending edits if another tab saved this scenario in the meantime.
-    const inputs = JSON.stringify(stored) === entry.baseline
-      ? entry.inputs
-      : entry.updates.reduce((current, update) => update(current), stored);
+    if (!resetElsewhere) {
+      inputs = JSON.stringify(stored) === entry.baseline
+        ? entry.inputs : entry.updates.reduce((current, update) => update(current), stored);
+    }
     try {
-      if (inputs !== undefined) window.localStorage.setItem(storageKey, JSON.stringify(inputs));
+      if (!resetElsewhere && inputs !== undefined) window.localStorage.setItem(storageKey, JSON.stringify(inputs));
     } catch {
       // Continue to use the in-memory scenario when storage is unavailable.
     }
@@ -55,10 +62,12 @@ export function useSavedScenarios(type, sharedLink) {
   useEffect(() => {
     function sync(event) {
       if (event.storageArea !== window.localStorage ||
-          (!event.key?.startsWith(keyPrefix) && !event.key?.startsWith(sharedKeyPrefix)) ||
-          pending.current.has(event.key)) return;
+          (!event.key?.startsWith(keyPrefix) && !event.key?.startsWith(sharedKeyPrefix))) return;
       // Read the current value in case another write was queued after this event.
       const inputs = read(event.key);
+      const entry = pending.current.get(event.key);
+      if (entry && !wasReset(entry, inputs)) return;
+      pending.current.delete(event.key);
       setSaved((previous) => ({ ...previous, [event.key]: inputs }));
     }
     const flushOnClose = () => flush(false);
@@ -75,14 +84,20 @@ export function useSavedScenarios(type, sharedLink) {
   }, [flush]);
 
   const savedInputs = Object.hasOwn(saved, key) ? saved[key] : initial;
-  const save = useCallback((change) => {
-    const update = typeof change === 'function' ? change : () => change;
-    let entry = pending.current.get(key);
+  const queueSave = useCallback((update, reset = false) => {
+    let entry = reset ? undefined : pending.current.get(key);
     if (!entry) {
       const stored = read(key);
+      // The action may have come from a form that has yet to receive a remote reset.
+      if (!reset && stored !== undefined && stored?.resetId !== savedInputs?.resetId) {
+        setSaved((previous) => ({ ...previous, [key]: stored }));
+        return;
+      }
       entry = {
         baseline: JSON.stringify(stored),
         inputs: stored === undefined ? savedInputs : stored,
+        resetId: stored?.resetId,
+        reset,
         updates: [],
       };
     }
@@ -93,8 +108,21 @@ export function useSavedScenarios(type, sharedLink) {
     pending.current.set(key, entry);
     setSaved((previous) => ({ ...previous, [key]: inputs }));
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => flush(true), 180);
+    if (reset) flush(true);
+    else timer.current = window.setTimeout(() => flush(true), 180);
   }, [key, savedInputs, flush]);
 
-  return [savedInputs, save];
+  const save = useCallback((edit) => {
+    queueSave((current) => {
+      const next = edit(current);
+      return next !== current && current?.resetId !== undefined ? { ...next, resetId: current.resetId } : next;
+    });
+  }, [queueSave]);
+
+  const reset = useCallback((defaults) => {
+    const inputs = { ...defaults, resetId: window.crypto.randomUUID() };
+    queueSave(() => inputs, true);
+  }, [queueSave]);
+
+  return [savedInputs, save, reset];
 }
