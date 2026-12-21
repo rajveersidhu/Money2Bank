@@ -137,12 +137,15 @@ test('high mortgage rates round-trip and keep long-term extra payments accurate'
   checkLoanTotals(largestResult);
 });
 
-test('mortgage scenarios restore the requested amortization once it fits again', () => {
+test('mortgage scenarios restore the requested amortization and one-time payment year once they fit again', () => {
   const shortened = normalizeInputs('mortgage', {
     homePrice: 5_000_000_000_000, downPayment: 0, loanTerm: 50, interestRate: 100,
+    oneTimePayment: 1_000, oneTimePaymentYear: 45,
   });
   assert.equal(shortened.loanTerm, 12);
   assert.equal(shortened.requestedLoanTerm, 50);
+  assert.equal(shortened.oneTimePaymentYear, 12);
+  assert.equal(shortened.requestedOneTimePaymentYear, 45);
   const link = scenarioUrl(new URL('https://example.test/'), 'mortgage', shortened);
   const shared = parseScenario(new URL(link)).data;
   assert.deepEqual(shared, shortened);
@@ -150,10 +153,18 @@ test('mortgage scenarios restore the requested amortization once it fits again',
   const stillShortened = normalizeInputs('mortgage', { ...shared, interestRate: 50 });
   assert.equal(stillShortened.loanTerm, 12);
   assert.equal(stillShortened.requestedLoanTerm, 50);
+  assert.equal(stillShortened.oneTimePaymentYear, 12);
+  assert.equal(stillShortened.requestedOneTimePaymentYear, 45);
   const restored = normalizeInputs('mortgage', { ...stillShortened, interestRate: 25 });
   assert.equal(restored.loanTerm, 50);
   assert.equal(restored.requestedLoanTerm, undefined);
-  assert.equal(calculateMortgage(restored).periods, 600);
+  assert.equal(restored.oneTimePaymentYear, 45);
+  assert.equal(restored.requestedOneTimePaymentYear, undefined);
+  const result = calculateMortgage(restored);
+  const baseline = calculateMortgage({ ...restored, oneTimePayment: 0 });
+  assert.equal(result.periods, 600);
+  assert.equal(result.schedule[43].balance, baseline.schedule[43].balance);
+  closeTo(baseline.schedule[44].balance - result.schedule[44].balance, 1_000, 0.02);
 });
 
 test('mortgage balances compare all frequencies at the same payoff date', () => {

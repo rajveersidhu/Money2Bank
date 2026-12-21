@@ -149,7 +149,7 @@ export function normalizeInputs(type, raw) {
   }
   if (type === 'mortgage') {
     restoreTermWhenItFits(inputs, raw, 'loanTerm', 'requestedLoanTerm', mortgageTermMax(inputs), maxMortgageYears);
-    inputs.oneTimePaymentYear = Math.min(inputs.oneTimePaymentYear, inputs.loanTerm);
+    restoreTermWhenItFits(inputs, raw, 'oneTimePaymentYear', 'requestedOneTimePaymentYear', inputs.loanTerm, maxMortgageYears);
     if (mortgageFrequencies.some(([frequency]) => frequency === raw?.paymentFrequency)) {
       inputs.paymentFrequency = raw.paymentFrequency;
     }
