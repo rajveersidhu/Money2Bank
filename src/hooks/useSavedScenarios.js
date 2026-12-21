@@ -71,7 +71,7 @@ export function useSavedScenarios(type, sharedLink) {
       setSaved((previous) => ({ ...previous, [event.key]: inputs }));
     }
     const flushOnClose = () => flush(false);
-    const flushIfHidden = () => { if (document.hidden) flushOnClose(); };
+    const flushIfHidden = () => { if (document.hidden) flush(true); };
     window.addEventListener('storage', sync);
     window.addEventListener('pagehide', flushOnClose);
     document.addEventListener('visibilitychange', flushIfHidden);
@@ -84,7 +84,7 @@ export function useSavedScenarios(type, sharedLink) {
   }, [flush]);
 
   const savedInputs = Object.hasOwn(saved, key) ? saved[key] : initial;
-  const queueSave = useCallback((update, reset = false) => {
+  const queueSave = useCallback((update, reset = false, immediate = false) => {
     let entry = reset ? undefined : pending.current.get(key);
     if (!entry) {
       const stored = read(key);
@@ -108,15 +108,15 @@ export function useSavedScenarios(type, sharedLink) {
     pending.current.set(key, entry);
     setSaved((previous) => ({ ...previous, [key]: inputs }));
     window.clearTimeout(timer.current);
-    if (reset) flush(true);
+    if (reset || immediate) flush(true);
     else timer.current = window.setTimeout(() => flush(true), 180);
   }, [key, savedInputs, flush]);
 
-  const save = useCallback((edit) => {
+  const save = useCallback((edit, immediate) => {
     queueSave((current) => {
       const next = edit(current);
       return next !== current && current?.resetId !== undefined ? { ...next, resetId: current.resetId } : next;
-    });
+    }, false, immediate);
   }, [queueSave]);
 
   const reset = useCallback((defaults) => {

@@ -219,12 +219,12 @@ function App() {
   // Keep the main estimate current and never show another calculator's details.
   const details = deferred.sessionKey === sessionKey ? deferred : snapshot;
 
-  function saveInputs(edit) {
+  function saveInputs(edit, immediate) {
     saveScenario((stored) => {
       const current = stored === undefined ? rawInputs : stored ?? scenario?.data;
       const next = edit(current);
       return next === current ? stored : next;
-    });
+    }, immediate);
   }
 
   function setNoticeDismissed(kind, hide) {
@@ -246,7 +246,7 @@ function App() {
     });
   }
 
-  function update(key, value, previousDownPayment, editHistory) {
+  function update(key, value, previousDownPayment, editHistory, immediate) {
     saveInputs((current) => {
       const inputs = normalizeInputs(type, current);
       let histories = current?.histories;
@@ -288,7 +288,7 @@ function App() {
           .filter(([kind, adjustment]) => matchesAdjustment(adjustment, dismissed[kind])),
       );
       return { ...normalized, restoration: nextRestoration, dismissedAdjustments: nextDismissed, histories: histories ?? {} };
-    });
+    }, immediate);
   }
 
   function reset() {
