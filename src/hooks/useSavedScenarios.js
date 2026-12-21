@@ -1,32 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { calculators, isCalculator } from '../utils/calculators.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const legacyKey = 'money2bank.scenarios.v1';
 const keyPrefix = 'money2bank.scenario.v2.';
+const sharedKeyPrefix = 'money2bank.sharedScenario.v1.';
 
 function read(key) {
   try {
-    return JSON.parse(window.localStorage.getItem(key));
+    const value = window.localStorage.getItem(key);
+    return value === null ? undefined : JSON.parse(value);
   } catch {
-    return null;
+    return undefined;
   }
 }
 
-export function useSavedScenarios() {
-  const [saved, setSaved] = useState(() => {
-    const legacy = read(legacyKey);
-    return Object.fromEntries(Object.keys(calculators).map((type) => [
-      type, read(`${keyPrefix}${type}`) ?? legacy?.[type],
-    ]));
-  });
+export function useSavedScenarios(type, sharedLink) {
+  const key = sharedLink ? `${sharedKeyPrefix}${sharedLink}` : `${keyPrefix}${type}`;
+  const initial = useMemo(() => {
+    const stored = read(key);
+    return sharedLink ? stored : stored ?? read(legacyKey)?.[type];
+  }, [key, sharedLink, type]);
+  const [saved, setSaved] = useState({});
   const pending = useRef(new Map());
   const timer = useRef();
 
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
-    for (const [type, inputs] of pending.current) {
+    for (const [storageKey, inputs] of pending.current) {
       try {
-        window.localStorage.setItem(`${keyPrefix}${type}`, JSON.stringify(inputs));
+        window.localStorage.setItem(storageKey, JSON.stringify(inputs));
       } catch {
         // Continue to use the in-memory scenario when storage is unavailable.
       }
@@ -36,12 +37,12 @@ export function useSavedScenarios() {
 
   useEffect(() => {
     function sync(event) {
-      if (event.storageArea !== window.localStorage || !event.key?.startsWith(keyPrefix)) return;
-      const type = event.key.slice(keyPrefix.length);
-      if (!isCalculator(type) || pending.current.has(type)) return;
+      if (event.storageArea !== window.localStorage ||
+          (!event.key?.startsWith(keyPrefix) && !event.key?.startsWith(sharedKeyPrefix)) ||
+          pending.current.has(event.key)) return;
       // Read the current value in case another write was queued after this event.
       const inputs = read(event.key);
-      setSaved((previous) => ({ ...previous, [type]: inputs }));
+      setSaved((previous) => ({ ...previous, [event.key]: inputs }));
     }
     const flushIfHidden = () => { if (document.hidden) flush(); };
     window.addEventListener('storage', sync);
@@ -55,12 +56,12 @@ export function useSavedScenarios() {
     };
   }, [flush]);
 
-  function save(type, inputs) {
-    pending.current.set(type, inputs);
-    setSaved((previous) => ({ ...previous, [type]: inputs }));
+  const save = useCallback((inputs) => {
+    pending.current.set(key, inputs);
+    setSaved((previous) => ({ ...previous, [key]: inputs }));
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(flush, 180);
-  }
+  }, [key, flush]);
 
-  return [saved, save];
+  return [Object.hasOwn(saved, key) ? saved[key] : initial, save];
 }
