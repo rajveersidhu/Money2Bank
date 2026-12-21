@@ -347,7 +347,10 @@ function NumericField({ field, value, max, onChange, history, setHistory }) {
   const { inputRef, draft, setDraft, displayedValue, readEdit, restoreEdit, clearHistory, historyActions, startEditing, cancelEditing } =
     useFieldDraft(displayValue(value), unit === '$', value, onChange, history, setHistory);
   const [showError, setShowError] = useState(false);
-  const rangeLimit = (amount) => Math.min(max, Math.max(sliderMax, Math.ceil(amount)));
+  const rangeLimit = (amount) => {
+    const upper = unit === '$' ? Math.ceil(amount / step) * step : Math.ceil(amount);
+    return Math.min(max, Math.max(sliderMax, upper));
+  };
   // Keep an expanded range steady while the slider is being adjusted.
   const [expandedMax, setExpandedMax] = useState(() => sliderMax === undefined ? null : rangeLimit(value));
   const upper = expandedMax === null ? max : Math.max(expandedMax, rangeLimit(value));
@@ -371,6 +374,7 @@ function NumericField({ field, value, max, onChange, history, setHistory }) {
 
   const incomplete = draft !== null && /^-?\.?$/.test(draft.text.trim());
   const error = draft !== null && (showError || !incomplete) && readNumber(draft.text).error;
+  const hint = unit === '$' && sliderMax !== undefined ? `Type an amount up to ${formatMoney(max)}.` : null;
 
   function applyDraft(next, finalize = false) {
     const { error: message, number } = readNumber(next.text);
@@ -383,7 +387,7 @@ function NumericField({ field, value, max, onChange, history, setHistory }) {
 
   return (
     <div className="number-field">
-      <div className={unit === '$' ? 'field-top money-field-top' : 'field-top'}>
+      <div className={unit === '$' ? 'field-top money-field-top' : 'field-top'} data-large-amount={hint ? '' : undefined}>
         <label htmlFor={id}>{label}</label>
         <span className="numeric-box glass-control"><GlassFinish />
           {unit === '$' && <span aria-hidden="true">$</span>}
@@ -394,7 +398,7 @@ function NumericField({ field, value, max, onChange, history, setHistory }) {
             inputMode={min < 0 ? 'text' : unit === '%' || unit === '$' ? 'decimal' : 'numeric'}
             value={displayedValue}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `${id}-hint` : undefined}
+            aria-describedby={error || hint ? `${id}-hint` : undefined}
             onFocus={startEditing}
             onChange={(event) => applyDraft(readEdit(event))}
             onBlur={() => { if (draft !== null) applyDraft(draft, true); }}
@@ -411,7 +415,9 @@ function NumericField({ field, value, max, onChange, history, setHistory }) {
           {unit && unit !== '$' && <span aria-hidden="true">{unit}</span>}
         </span>
       </div>
-      {error && <p id={`${id}-hint`} className="money-error" role="alert">{error} The estimate uses the last valid value.</p>}
+      {error
+        ? <p id={`${id}-hint`} className="money-error" role="alert">{error} The estimate uses the last valid value.</p>
+        : hint && <p id={`${id}-hint`} className="money-hint">{hint}</p>}
       <CalculatorSlider
         label={`Adjust ${label.toLowerCase()}`}
         formatValue={sliderValueLabel}
