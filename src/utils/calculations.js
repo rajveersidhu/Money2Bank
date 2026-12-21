@@ -26,28 +26,34 @@ export function amortize({
   const payment = principal > 0 ? Math.max(0.01, regularPayment) : 0;
   const periodRate = periodicRate(annualRate, compoundsPerYear, periodsPerYear);
   const maxPeriods = Math.round(months * periodsPerYear / monthsPerYear);
-  const levelMonthlyPayments = frequency === 'monthly' && extra === 0 && lumpSum === 0 && regularPayment >= 0.01;
-  const logGrowth = levelMonthlyPayments ? Math.log1p(periodRate) : 0;
+  const discountMonthlyPayments = frequency === 'monthly' && regularPayment >= 0.01;
+  const logGrowth = discountMonthlyPayments ? Math.log1p(periodRate) : 0;
   const discountedTerm = logGrowth === 0 ? maxPeriods : -Math.expm1(-maxPeriods * logGrowth);
   const schedule = [];
   const paymentBalances = trackBalances ? [principal] : undefined;
   let balance = principal;
   let periods = 0;
   let totalInterest = 0;
+  let extraBalanceReduction = 0;
   let lastBalanceCents = toCents(principal);
   let lastInterestCents = 0;
 
   while (balance > 0 && periods < maxPeriods) {
     periods++;
-    if (levelMonthlyPayments) {
-      // Discount the remaining payments directly so rounding errors don't accumulate over a long term.
+    const lumpPeriod = lumpYear * periodsPerYear;
+    const lump = periods === lumpPeriod ? lumpSum : 0;
+    if (discountMonthlyPayments) {
+      // Track extra principal separately from the scheduled balance to avoid rounding drift.
       const left = maxPeriods - periods;
       const discountedRemaining = logGrowth === 0 ? left : -Math.expm1(-left * logGrowth);
-      balance = principal * (discountedRemaining / discountedTerm);
-      totalInterest = periodRate === 0 ? 0 : payment * periods - (principal - balance);
+      const scheduledBalance = principal * (discountedRemaining / discountedTerm);
+      extraBalanceReduction += extraBalanceReduction * periodRate + extra + lump;
+      const remaining = scheduledBalance - extraBalanceReduction;
+      balance = toCents(remaining) <= 0 ? 0 : remaining;
+      const totalPayments = (payment + extra) * periods + (periods >= lumpPeriod ? lumpSum : 0) + Math.min(0, remaining);
+      totalInterest = periodRate === 0 ? 0 : totalPayments - (principal - balance);
     } else {
       const interest = balance * periodRate;
-      const lump = periods === lumpYear * periodsPerYear ? lumpSum : 0;
       const payable = payment + extra + lump - interest;
       const remaining = balance - payable;
       balance = periods === maxPeriods || toCents(remaining) <= 0 ? 0 : remaining;

@@ -116,6 +116,27 @@ test('extended terms preserve the supported range for the highest mortgage princ
   assert.equal(normalizeInputs('mortgage', { ...data, downPayment: 2_500_000_000_000, loanTerm: 100 }).loanTerm, 100);
 });
 
+test('high mortgage rates round-trip and keep long-term extra payments accurate', () => {
+  const data = normalizeInputs('mortgage', {
+    homePrice: 100_000_000, downPayment: 0, loanTerm: 100, interestRate: 100, extraPayment: 0.01,
+  });
+  assert.equal(data.interestRate, 100);
+  const link = scenarioUrl(new URL('https://example.test/'), 'mortgage', data);
+  assert.deepEqual(parseScenario(new URL(link)), { type: 'mortgage', data });
+  const result = calculateMortgage(data);
+  assert.equal(result.periods, 257);
+  assert.equal(result.totalPaid, 2_138_617_960.50);
+  checkLoanTotals(result);
+
+  const largest = normalizeInputs('mortgage', { ...data, homePrice: 5_000_000_000_000, oneTimePaymentYear: 15, interestRate: 101 });
+  assert.equal(largest.interestRate, 100);
+  assert.equal(largest.loanTerm, 12);
+  assert.equal(largest.oneTimePaymentYear, 12);
+  const largestResult = calculateMortgage(largest);
+  assert.ok(Number.isSafeInteger(cents(largestResult.totalPaid)));
+  checkLoanTotals(largestResult);
+});
+
 test('mortgage balances compare all frequencies at the same payoff date', () => {
   const inputs = { ...calculators.mortgage.defaults, extraPayment: 1000 };
   const accelerated = calculateMortgage({ ...inputs, paymentFrequency: 'biweekly' });

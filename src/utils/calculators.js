@@ -10,10 +10,11 @@ const maxCurrencyAmount = 5_000_000_000_000;
 const defaultMortgageSliderMax = 50;
 const maxMortgageYears = 100;
 
-function mortgageTermMax({ homePrice, downPayment }) {
+function mortgageTermMax({ homePrice, downPayment, interestRate }) {
   const principal = Math.max(1, homePrice - downPayment);
   // Keep lifetime payments within the existing cent-precision range for very large mortgages.
-  return Math.min(maxMortgageYears, Math.floor(maxCurrencyAmount * defaultMortgageSliderMax / principal));
+  const rateAdjustment = Math.max(1, interestRate / 25);
+  return Math.min(maxMortgageYears, Math.floor(maxCurrencyAmount * defaultMortgageSliderMax / (principal * rateAdjustment)));
 }
 
 export const mortgageFrequencies = [
@@ -36,7 +37,7 @@ export const calculators = {
       money('homePrice', 'Home price', 0.01, maxCurrencyAmount),
       money('downPayment', 'Down payment', 0, 'homePrice'),
       { ...years('loanTerm', 'Amortization period', mortgageTermMax), sliderMax: defaultMortgageSliderMax },
-      rate('interestRate', 'Interest rate', 0, 25, 12, 0.125),
+      rate('interestRate', 'Interest rate', 0, 100, 12, 0.125),
     ],
     choice: {
       key: 'compounding', label: 'Interest compounding',
@@ -133,8 +134,12 @@ export function normalizeInputs(type, raw) {
       inputs[field.key] = Math.min(max, inputs[field.key]);
     }
   }
-  if (type === 'mortgage' && mortgageFrequencies.some(([frequency]) => frequency === raw?.paymentFrequency)) {
-    inputs.paymentFrequency = raw.paymentFrequency;
+  if (type === 'mortgage') {
+    inputs.loanTerm = Math.min(inputs.loanTerm, mortgageTermMax(inputs));
+    inputs.oneTimePaymentYear = Math.min(inputs.oneTimePaymentYear, inputs.loanTerm);
+    if (mortgageFrequencies.some(([frequency]) => frequency === raw?.paymentFrequency)) {
+      inputs.paymentFrequency = raw.paymentFrequency;
+    }
   }
   if (choice?.options.some(([value]) => value === raw?.[choice.key])) inputs[choice.key] = raw[choice.key];
   // The projection limit depends on the normalized rate and rate basis.
