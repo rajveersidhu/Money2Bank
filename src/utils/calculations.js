@@ -188,11 +188,13 @@ export function calculateInvestment(inputs) {
   });
 }
 
+export const defaultSavingsProjectionYears = 50;
+
 export function calculateSavings(inputs) {
   const result = projectGrowth({
     initial: inputs.startingBalance, monthly: inputs.monthlySavings,
     rate: periodicRate(inputs.interestRate, inputs.rateBasis === 'effective' ? 1 : 12, monthsPerYear),
-    maxMonths: 50 * monthsPerYear,
+    maxMonths: (inputs.projectionYears ?? defaultSavingsProjectionYears) * monthsPerYear,
     goal: inputs.targetAmount, atStart: true,
   });
   return { ...result, reached: result.balance >= inputs.targetAmount };

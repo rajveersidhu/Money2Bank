@@ -246,6 +246,21 @@ test('savings distinguishes an unreachable goal from one already met', () => {
   assert.deepEqual(immediate.schedule, []);
 });
 
+test('savings horizons default to 50 years and can reach goals beyond that limit', () => {
+  const inputs = normalizeInputs('savings', { targetAmount: 72_000, monthlySavings: 100, interestRate: 0 });
+  assert.equal(inputs.projectionYears, 50);
+  assert.equal(calculateSavings(inputs).reached, false);
+
+  const extended = normalizeInputs('savings', { ...inputs, projectionYears: 75 });
+  const result = calculateSavings(extended);
+  assert.equal(result.reached, true);
+  assert.equal(result.month, 720);
+  assert.equal(result.balance, 72_000);
+  const link = scenarioUrl(new URL('https://example.test/'), 'savings', extended);
+  assert.deepEqual(parseScenario(new URL(link)), { type: 'savings', data: extended });
+  assert.equal(normalizeInputs('savings', { projectionYears: 101 }).projectionYears, 100);
+});
+
 test('shared scenarios round-trip, legacy links open, and invalid input is bounded', () => {
   const base = new URL('https://example.test/calculators');
   const input = { ...calculators.mortgage.defaults, oneTimePayment: 6789.12, oneTimePaymentYear: 7 };

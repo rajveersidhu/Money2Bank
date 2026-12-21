@@ -1,4 +1,6 @@
-import { calculateInvestment, calculateLoan, calculateMortgage, calculateSavings, investmentHorizonMax } from './calculations.js';
+import {
+  calculateInvestment, calculateLoan, calculateMortgage, calculateSavings, defaultSavingsProjectionYears, investmentHorizonMax,
+} from './calculations.js';
 
 const money = (key, label, min, max, step) => ({ key, label, min, max, step, unit: '$' });
 const years = (key, label, max) => ({ key, label, min: 1, max, step: 1, unit: 'yrs' });
@@ -86,19 +88,23 @@ export const calculators = {
     description: 'See when you could reach a savings goal with a starting balance and regular deposits.',
     inputTitle: 'Savings goal',
     inputDescription: 'Set your target and how much you plan to save.',
-    defaults: { targetAmount: 50000, startingBalance: 0, monthlySavings: 500, interestRate: 3, rateBasis: 'nominal' },
+    defaults: {
+      targetAmount: 50000, startingBalance: 0, monthlySavings: 500, interestRate: 3,
+      rateBasis: 'nominal', projectionYears: defaultSavingsProjectionYears,
+    },
     fields: [
       { ...money('targetAmount', 'Target amount', 1_000, 100_000_000, 1_000), sliderMax: 200_000 },
       { ...money('startingBalance', 'Starting balance', 0, 100_000_000, 1_000), sliderMax: 200_000 },
       { ...money('monthlySavings', 'Monthly deposit', 0, 100_000, 50), sliderMax: 5_000 },
       rate('interestRate', 'Annual interest rate', 0, 25, 8),
+      { ...years('projectionYears', 'Projection horizon', 100), sliderMax: defaultSavingsProjectionYears },
     ],
     choice: {
       key: 'rateBasis', label: 'Rate type',
       options: [['nominal', 'Nominal annual rate'], ['effective', 'Annual percentage yield (APY)']],
     },
     calculate: calculateSavings,
-    assumptions: 'Deposits are added at the start of each month. The projection checks the balance at month end for up to 50 years. Choose APY if your quoted rate already includes annual compounding.',
+    assumptions: 'Deposits are added at the start of each month. The projection checks the balance at month end through the selected horizon. Choose APY if your quoted rate already includes annual compounding.',
   },
 };
 
