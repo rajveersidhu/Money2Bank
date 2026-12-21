@@ -123,11 +123,12 @@ export default function CalculatorResults({ type, inputs, result, details, dark,
       metrics: [['Total contributed', result.contributed], ['Investment gain / loss', result.earned]],
     };
   } else {
+    const horizon = formatDuration(inputs.projectionYears * 12);
     banner = {
       label: 'Estimated time to goal',
-      value: result.reached ? (result.month === 0 ? 'Goal reached' : formatDuration(result.month)) : 'Beyond 50 years',
+      value: result.reached ? (result.month === 0 ? 'Goal reached' : formatDuration(result.month)) : `Beyond ${horizon}`,
       motionOrder: result.month,
-      detail: result.reached ? `Savings goal of ${formatMoney(inputs.targetAmount, true)}` : `Projected shortfall of ${formatMoney(inputs.targetAmount - result.balance, true)} after 50 years`,
+      detail: result.reached ? `Savings goal of ${formatMoney(inputs.targetAmount, true)}` : `Projected shortfall of ${formatMoney(inputs.targetAmount - result.balance, true)} after ${horizon}`,
       icon: Target,
       metrics: [['Ending balance', result.balance], ['Total saved', result.contributed], ['Interest earned', result.earned]],
     };
