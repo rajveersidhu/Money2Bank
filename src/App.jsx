@@ -18,6 +18,10 @@ const termAdjustmentFields = {
   mortgage: { rate: 'interestRate', term: 'loanTerm', preference: 'requestedLoanTerm', clearOn: ['homePrice', 'downPayment', 'oneTimePaymentYear'] },
   investment: { rate: 'returnRate', term: 'years', preference: 'requestedYears', clearOn: ['initialAmount', 'monthlyContribution', 'rateBasis'] },
 };
+const restorationDismissals = {
+  restoredTerm: 'dismissedTerm',
+  restoredPaymentYear: 'dismissedPaymentYear',
+};
 
 function getAdjustments(inputs, fields) {
   const requestedTerm = inputs[fields?.preference];
@@ -164,17 +168,21 @@ function App() {
     restoration?.paymentYear === inputs.oneTimePaymentYear ? restoration?.paymentYear : undefined;
   const shortenedTermDismissed = matchesAdjustment(adjustments.shortenedTerm, dismissed?.shortenedTerm);
   const movedPaymentYearDismissed = matchesAdjustment(adjustments.movedPaymentYear, dismissed?.movedPaymentYear);
-  const restorationDismissed = restoration?.dismissed === true &&
-    (restoredTerm !== undefined || restoredPaymentYear !== undefined);
+  // Use the previous combined dismissal as the default for each message.
+  const restoredTermDismissed = restoredTerm !== undefined &&
+    (restoration?.dismissedTerm ?? restoration?.dismissed) === true;
+  const restoredPaymentYearDismissed = restoredPaymentYear !== undefined &&
+    (restoration?.dismissedPaymentYear ?? restoration?.dismissed) === true;
   const termNotice = {
     shortenedTerm: shortenedTermDismissed ? undefined : adjustments.shortenedTerm,
     movedPaymentYear: movedPaymentYearDismissed ? undefined : adjustments.movedPaymentYear,
-    restoredTerm: restorationDismissed ? undefined : restoredTerm,
-    restoredPaymentYear: restorationDismissed ? undefined : restoredPaymentYear,
+    restoredTerm: restoredTermDismissed ? undefined : restoredTerm,
+    restoredPaymentYear: restoredPaymentYearDismissed ? undefined : restoredPaymentYear,
     dismissed: {
       shortenedTerm: shortenedTermDismissed,
       movedPaymentYear: movedPaymentYearDismissed,
-      restoration: restorationDismissed,
+      restoredTerm: restoredTermDismissed,
+      restoredPaymentYear: restoredPaymentYearDismissed,
     },
   };
   const result = useMemo(() => config.calculate(inputs), [config, inputs]);
@@ -194,17 +202,14 @@ function App() {
     }
   }
 
-  function dismissNotice(kind) {
-    if (kind === 'restoration') saveInputs(rawInputs, { ...restoration, dismissed: true }, dismissed);
-    else saveInputs(rawInputs, restoration, { ...dismissed, [kind]: adjustments[kind] });
-  }
-
-  function showDismissedNotice(kind) {
-    if (kind === 'restoration') {
-      saveInputs(rawInputs, { ...restoration, dismissed: undefined }, dismissed);
+  function setNoticeDismissed(kind, hide) {
+    const restorationKey = restorationDismissals[kind];
+    if (restorationKey) {
+      saveInputs(rawInputs, { ...restoration, [restorationKey]: hide }, dismissed);
     } else {
       const nextDismissed = { ...dismissed };
-      delete nextDismissed[kind];
+      if (hide) nextDismissed[kind] = adjustments[kind];
+      else delete nextDismissed[kind];
       saveInputs(rawInputs, restoration, nextDismissed);
     }
   }
@@ -301,8 +306,7 @@ function App() {
               updateHistory={updateHistory}
               rateField={adjustmentFields?.rate}
               termAdjustment={termNotice}
-              dismissNotice={dismissNotice}
-              showDismissedNotice={showDismissedNotice}
+              setNoticeDismissed={setNoticeDismissed}
             />
           </CalculatorResults>
           {type === 'mortgage' && <MortgageComparison inputs={details.inputs} currentResult={details.result} dark={dark} />}
