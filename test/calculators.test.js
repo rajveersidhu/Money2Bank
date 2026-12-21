@@ -400,6 +400,20 @@ test('savings APY reaches the modeled annual yield after twelve months', () => {
   checkGrowthTotals(result, 1000);
 });
 
+test('savings rates above 25% preserve their precision and annual yield', () => {
+  const data = normalizeInputs('savings', {
+    startingBalance: 10_000, targetAmount: 14_212.50, monthlySavings: 0, interestRate: 42.125, rateBasis: 'effective',
+  });
+  const result = calculateSavings(data);
+  assert.equal(data.interestRate, 42.125);
+  assert.equal(result.month, 12);
+  assert.equal(result.balance, 14_212.50);
+  assert.equal(result.reached, true);
+  const link = scenarioUrl(new URL('https://example.test/'), 'savings', data);
+  assert.deepEqual(parseScenario(new URL(link)), { type: 'savings', data });
+  assert.equal(normalizeInputs('savings', { interestRate: 101 }).interestRate, 100);
+});
+
 test('rate precision and calculation options survive normalization and sharing', () => {
   const base = new URL('https://example.test/');
   for (const [type, settings] of Object.entries({

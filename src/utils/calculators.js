@@ -96,7 +96,7 @@ export const calculators = {
       { ...money('targetAmount', 'Target amount', 1_000, 100_000_000, 1_000), sliderMax: 200_000 },
       { ...money('startingBalance', 'Starting balance', 0, 100_000_000, 1_000), sliderMax: 200_000 },
       { ...money('monthlySavings', 'Monthly deposit', 0, 100_000, 50), sliderMax: 5_000 },
-      rate('interestRate', 'Annual interest rate', 0, 25, 8),
+      rate('interestRate', 'Annual interest rate', 0, 100, 8),
       { ...years('projectionYears', 'Projection horizon', 100), sliderMax: defaultSavingsProjectionYears },
     ],
     choice: {
