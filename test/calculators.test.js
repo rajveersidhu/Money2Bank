@@ -371,12 +371,13 @@ test('ordinary fixed-rate loan matches the closed-form payment and payoff totals
   checkLoanTotals(result);
 });
 
-test('large loans retain their cents through calculations and shared links', () => {
-  const data = normalizeInputs('loan', { loanAmount: 1_250_000.45, loanMonths: 60, interestRate: 6 });
+test('large loans retain their cents and higher rates through calculations and shared links', () => {
+  const data = normalizeInputs('loan', { loanAmount: 1_250_000.45, loanMonths: 60, interestRate: 62.125 });
+  assert.equal(data.interestRate, 62.125);
   const link = scenarioUrl(new URL('https://example.test/'), 'loan', data);
-  assert.equal(parseScenario(new URL(link)).data.loanAmount, 1_250_000.45);
+  assert.deepEqual(parseScenario(new URL(link)), { type: 'loan', data });
   const result = calculateLoan(data);
-  const rate = 0.06 / 12;
+  const rate = 0.62125 / 12;
   closeTo(result.payment, 1_250_000.45 * rate / (1 - (1 + rate) ** -60));
   checkLoanTotals(result);
 });
@@ -480,12 +481,13 @@ test('saved loan terms in years migrate to months and updated scenarios round-tr
 });
 
 test('extended loan terms round-trip and reconcile at the highest supported amount and rate', () => {
-  const data = normalizeInputs('loan', { loanAmount: 100_000_000, loanMonths: 720, interestRate: 50 });
+  const data = normalizeInputs('loan', { loanAmount: 100_000_000, loanMonths: 720, interestRate: 101 });
   assert.equal(data.loanMonths, 720);
+  assert.equal(data.interestRate, 100);
   const result = calculateLoan(data);
   assert.equal(result.periods, 720);
   assert.equal(cents(result.totalPaid), cents(720 * result.payment));
-  assert.equal(result.totalInterest, 2_900_000_000);
+  assert.equal(result.totalInterest, 5_900_000_000);
   checkLoanTotals(result);
   const link = scenarioUrl(new URL('https://example.test/'), 'loan', data);
   assert.deepEqual(parseScenario(new URL(link)), { type: 'loan', data });
