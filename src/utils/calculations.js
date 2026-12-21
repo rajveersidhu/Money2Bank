@@ -171,19 +171,20 @@ function investmentMonthlyRate({ returnRate, rateBasis }) {
   return periodicRate(returnRate, rateBasis === 'effective' ? 1 : monthsPerYear, monthsPerYear);
 }
 
+export const maxInvestmentYears = 100;
+
 export function investmentHorizonMax(inputs) {
-  const maxYears = 100;
   // Leave headroom for cent rounding when projections grow very large.
   const maxBalance = 10_000_000_000_000;
   const rate = investmentMonthlyRate(inputs);
-  if (rate <= 0) return maxYears;
+  if (rate <= 0) return maxInvestmentYears;
 
   // Invert the future value of a starting balance plus end-of-month deposits.
   const { initialAmount, monthlyContribution } = inputs;
   const growthBase = initialAmount + monthlyContribution / rate;
-  if (growthBase === 0) return maxYears;
+  if (growthBase === 0) return maxInvestmentYears;
   const months = Math.log1p((maxBalance - initialAmount) / growthBase) / Math.log1p(rate);
-  return Math.min(maxYears, Math.floor(months / monthsPerYear));
+  return Math.min(maxInvestmentYears, Math.floor(months / monthsPerYear));
 }
 
 export function calculateInvestment(inputs) {

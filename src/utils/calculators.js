@@ -1,5 +1,6 @@
 import {
-  calculateInvestment, calculateLoan, calculateMortgage, calculateSavings, defaultSavingsProjectionYears, investmentHorizonMax,
+  calculateInvestment, calculateLoan, calculateMortgage, calculateSavings,
+  defaultSavingsProjectionYears, investmentHorizonMax, maxInvestmentYears,
 } from './calculations.js';
 
 const money = (key, label, min, max, step) => ({ key, label, min, max, step, unit: '$' });
@@ -142,8 +143,17 @@ export function normalizeInputs(type, raw) {
     }
   }
   if (choice?.options.some(([value]) => value === raw?.[choice.key])) inputs[choice.key] = raw[choice.key];
-  // The projection limit depends on the normalized rate and rate basis.
-  if (type === 'investment') inputs.years = Math.min(inputs.years, investmentHorizonMax(inputs));
+  if (type === 'investment') {
+    const max = investmentHorizonMax(inputs);
+    // Remember the requested horizon until the normalized inputs can accommodate it again.
+    const requestedYears = Number.isFinite(raw?.requestedYears)
+      ? Math.min(maxInvestmentYears, Math.max(inputs.years, Math.round(raw.requestedYears))) : inputs.years;
+    if (requestedYears <= max) inputs.years = requestedYears;
+    else {
+      inputs.requestedYears = requestedYears;
+      inputs.years = Math.min(inputs.years, max);
+    }
+  }
   return inputs;
 }
 

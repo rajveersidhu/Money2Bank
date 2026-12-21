@@ -14,7 +14,7 @@ import { calculators, isCalculator, normalizeInputs, parseScenario, scenarioUrl 
 
 const icons = { mortgage: House, loan: Landmark, investment: ChartNoAxesCombined, savings: PiggyBank };
 const order = ['mortgage', 'investment', 'loan', 'savings'];
-const termReductionFields = {
+const termAdjustmentFields = {
   mortgage: { rate: 'interestRate', term: 'loanTerm', clearOn: ['homePrice', 'downPayment'] },
   investment: { rate: 'returnRate', term: 'years', clearOn: ['initialAmount', 'monthlyContribution', 'rateBasis'] },
 };
@@ -96,17 +96,17 @@ function App() {
   const [location, setLocation] = useState(readLocation);
   const [calculatorSessions, setCalculatorSessions] = useBrowserStorage('sessionStorage', 'money2bank.calculatorSessions.v1', {});
   const [resetCount, setResetCount] = useState(0);
-  const [termReduction, setTermReduction] = useState(null);
+  const [termAdjustment, setTermAdjustment] = useState(null);
   const { type, scenario, sessionKey } = location;
   const config = calculators[type];
-  const reductionFields = termReductionFields[type];
+  const adjustmentFields = termAdjustmentFields[type];
   const Icon = icons[type];
   const dark = isDark === true;
   const previousType = useRef(type);
 
   useEffect(() => {
     function onHashChange() {
-      setTermReduction(null);
+      setTermAdjustment(null);
       setLocation(readLocation());
     }
     window.addEventListener('hashchange', onHashChange);
@@ -119,7 +119,7 @@ function App() {
     const hash = event.currentTarget.hash;
     if (window.location.hash === hash) return;
     window.history.pushState(null, '', hash);
-    setTermReduction(null);
+    setTermAdjustment(null);
     setLocation(readLocation());
   }, []);
 
@@ -166,16 +166,19 @@ function App() {
       next.downPayment = previousDownPayment;
     }
     if (inputs[key] !== value || next.downPayment !== inputs.downPayment) {
+      if (type === 'investment' && key === 'years') delete next.requestedYears;
       const normalized = normalizeInputs(type, next);
-      if (reductionFields) {
-        const { rate, term, clearOn } = reductionFields;
-        if (key === rate && normalized[rate] > inputs[rate] && normalized[term] < inputs[term]) {
-          setTermReduction((previous) => ({
-            from: previous?.to === inputs[term] ? previous.from : inputs[term],
+      if (adjustmentFields) {
+        const { rate, term, clearOn } = adjustmentFields;
+        if (type === 'investment' && key !== term && normalized[term] > inputs[term]) {
+          setTermAdjustment({ from: inputs[term], to: normalized[term], restored: true });
+        } else if (key === rate && normalized[rate] > inputs[rate] && normalized[term] < inputs[term]) {
+          setTermAdjustment((previous) => ({
+            from: normalized.requestedYears ?? (previous?.to === inputs[term] ? previous.from : inputs[term]),
             to: normalized[term],
           }));
         } else if (key === term || clearOn.includes(key)) {
-          setTermReduction(null);
+          setTermAdjustment(null);
         }
       }
       saveInputs(normalized);
@@ -183,7 +186,7 @@ function App() {
   }
 
   function reset() {
-    setTermReduction(null);
+    setTermAdjustment(null);
     setCalculatorSessions((previous) => ({
       ...previous,
       [sessionKey]: {},
@@ -229,8 +232,8 @@ function App() {
               reset={reset}
               histories={session?.histories}
               updateHistory={updateHistory}
-              rateField={reductionFields?.rate}
-              termReduction={termReduction}
+              rateField={adjustmentFields?.rate}
+              termAdjustment={termAdjustment}
             />
           </CalculatorResults>
           {type === 'mortgage' && <MortgageComparison inputs={details.inputs} currentResult={details.result} dark={dark} />}

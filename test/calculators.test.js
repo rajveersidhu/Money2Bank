@@ -229,6 +229,24 @@ test('extended investment horizons round-trip and keep projected balances within
   }
 });
 
+test('investment scenarios restore the requested horizon once it fits again', () => {
+  const requested = { years: 100, initialAmount: 100_000_000, monthlyContribution: 100_000 };
+  const shortened = normalizeInputs('investment', { ...requested, returnRate: 100 });
+  assert.equal(shortened.years, 11);
+  assert.equal(shortened.requestedYears, 100);
+  const link = scenarioUrl(new URL('https://example.test/'), 'investment', shortened);
+  const shared = parseScenario(new URL(link)).data;
+  assert.deepEqual(shared, shortened);
+
+  const stillShortened = normalizeInputs('investment', { ...shared, returnRate: 25 });
+  assert.equal(stillShortened.years, 11);
+  assert.equal(stillShortened.requestedYears, 100);
+  const restored = normalizeInputs('investment', { ...stillShortened, returnRate: 0 });
+  assert.equal(restored.years, 100);
+  assert.equal(restored.requestedYears, undefined);
+  assert.equal(calculateInvestment(restored).month, 1200);
+});
+
 test('investment returns above 25% keep their precision and safe projection horizon', () => {
   const data = normalizeInputs('investment', { years: 1, returnRate: 42.125, rateBasis: 'effective', monthlyContribution: 0 });
   assert.equal(data.returnRate, 42.125);
