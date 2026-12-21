@@ -340,7 +340,7 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory, downPaym
   );
 }
 
-function NumericField({ field, value, max, onChange, history, setHistory, amortizationChange }) {
+function NumericField({ field, value, max, onChange, history, setHistory, termReduction }) {
   const id = useId();
   const { label, min, step, unit, sliderMax } = field;
   const displayValue = unit === '$' ? formatDollarInput : unit === '%' ? formatRate : formatNumber;
@@ -380,8 +380,9 @@ function NumericField({ field, value, max, onChange, history, setHistory, amorti
     if (unit === 'yrs' && max > sliderMax) hint = `Type a term up to ${max} years.`;
     if (unit === 'mo' && max > sliderMax) hint = `Type a term up to ${max} months.`;
   }
-  const describedBy = [error || hint ? `${id}-hint` : null, amortizationChange ? `${id}-adjustment` : null]
+  const describedBy = [error || hint ? `${id}-hint` : null, termReduction ? `${id}-adjustment` : null]
     .filter(Boolean).join(' ') || undefined;
+  const investmentReturn = field.key === 'returnRate';
 
   function applyDraft(next, finalize = false) {
     const { error: message, number } = readNumber(next.text);
@@ -442,11 +443,13 @@ function NumericField({ field, value, max, onChange, history, setHistory, amorti
       <div className="range-bounds" aria-hidden="true">
         <span>{boundLabel(min)}</span><span>{boundLabel(upper)}</span>
       </div>
-      {amortizationChange !== undefined && (
+      {termReduction !== undefined && (
         <p id={`${id}-adjustment`} className="field-notice" role="status">
-          {amortizationChange && <>
-            <strong>Amortization shortened from {formatDuration(amortizationChange.from * 12)} to {formatDuration(amortizationChange.to * 12)}.</strong>
-            {' '}The higher rate lowered the maximum term for this loan amount to keep the estimate accurate to the cent.
+          {termReduction && <>
+            <strong>{investmentReturn ? 'Time horizon' : 'Amortization'} shortened from {formatDuration(termReduction.from * 12)} to {formatDuration(termReduction.to * 12)}.</strong>
+            {' '}{investmentReturn
+              ? 'The higher return lowered the maximum horizon for these inputs to keep the projection accurate to the cent.'
+              : 'The higher rate lowered the maximum term for this loan amount to keep the estimate accurate to the cent.'}
           </>}
         </p>
       )}
@@ -454,7 +457,7 @@ function NumericField({ field, value, max, onChange, history, setHistory, amorti
   );
 }
 
-export default function CalculatorInputs({ config, inputs, update, reset, histories, updateHistory, amortizationChange }) {
+export default function CalculatorInputs({ config, inputs, update, reset, histories, updateHistory, rateField, termReduction }) {
   function field(definition) {
     const Field = definition.step === undefined ? MoneyEntry : NumericField;
     return (
@@ -467,7 +470,7 @@ export default function CalculatorInputs({ config, inputs, update, reset, histor
         downPayment={definition.key === 'homePrice' ? inputs.downPayment : undefined}
         history={histories?.[definition.key] ?? emptyHistory}
         setHistory={(history) => updateHistory(definition.key, history)}
-        amortizationChange={definition.key === 'interestRate' ? amortizationChange : undefined}
+        termReduction={definition.key === rateField ? termReduction : undefined}
       />
     );
   }
