@@ -15,8 +15,8 @@ import { calculators, isCalculator, normalizeInputs, parseScenario, scenarioUrl 
 const icons = { mortgage: House, loan: Landmark, investment: ChartNoAxesCombined, savings: PiggyBank };
 const order = ['mortgage', 'investment', 'loan', 'savings'];
 const termAdjustmentFields = {
-  mortgage: { rate: 'interestRate', term: 'loanTerm', clearOn: ['homePrice', 'downPayment'] },
-  investment: { rate: 'returnRate', term: 'years', clearOn: ['initialAmount', 'monthlyContribution', 'rateBasis'] },
+  mortgage: { rate: 'interestRate', term: 'loanTerm', preference: 'requestedLoanTerm', clearOn: ['homePrice', 'downPayment'] },
+  investment: { rate: 'returnRate', term: 'years', preference: 'requestedYears', clearOn: ['initialAmount', 'monthlyContribution', 'rateBasis'] },
 };
 
 function readLocation() {
@@ -166,15 +166,15 @@ function App() {
       next.downPayment = previousDownPayment;
     }
     if (inputs[key] !== value || next.downPayment !== inputs.downPayment) {
-      if (type === 'investment' && key === 'years') delete next.requestedYears;
+      if (key === adjustmentFields?.term) delete next[adjustmentFields.preference];
       const normalized = normalizeInputs(type, next);
       if (adjustmentFields) {
-        const { rate, term, clearOn } = adjustmentFields;
-        if (type === 'investment' && key !== term && normalized[term] > inputs[term]) {
+        const { rate, term, preference, clearOn } = adjustmentFields;
+        if (key !== term && normalized[term] > inputs[term]) {
           setTermAdjustment({ from: inputs[term], to: normalized[term], restored: true });
         } else if (key === rate && normalized[rate] > inputs[rate] && normalized[term] < inputs[term]) {
           setTermAdjustment((previous) => ({
-            from: normalized.requestedYears ?? (previous?.to === inputs[term] ? previous.from : inputs[term]),
+            from: normalized[preference] ?? (previous?.to === inputs[term] ? previous.from : inputs[term]),
             to: normalized[term],
           }));
         } else if (key === term || clearOn.includes(key)) {

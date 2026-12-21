@@ -446,13 +446,13 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
       {termAdjustment !== undefined && (
         <p id={`${id}-adjustment`} className="field-notice" role="status">
           {termAdjustment?.restored ? <>
-            <strong>Original time horizon restored to {formatDuration(termAdjustment.to * 12)}.</strong>
-            {' '}It fits within the projection limit again.
+            <strong>Original {investmentReturn ? 'time horizon' : 'amortization period'} restored to {formatDuration(termAdjustment.to * 12)}.</strong>
+            {' '}It fits within the {investmentReturn ? 'projection' : 'estimate'} limit again.
           </> : termAdjustment && <>
             <strong>{investmentReturn ? 'Time horizon' : 'Amortization'} shortened from {formatDuration(termAdjustment.from * 12)} to {formatDuration(termAdjustment.to * 12)}.</strong>
             {' '}{investmentReturn
               ? 'The higher return lowered the maximum horizon for these inputs to keep the projection accurate to the cent. Your original horizon will return when it fits again.'
-              : 'The higher rate lowered the maximum term for this loan amount to keep the estimate accurate to the cent.'}
+              : 'The higher rate lowered the maximum term for this loan amount to keep the estimate accurate to the cent. Your original amortization period will return when it fits again.'}
           </>}
         </p>
       )}
