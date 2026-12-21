@@ -340,7 +340,7 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory, downPaym
   );
 }
 
-function NumericField({ field, value, max, onChange, history, setHistory, termAdjustment, dismissNotice }) {
+function NumericField({ field, value, max, onChange, history, setHistory, termAdjustment, dismissNotice, showDismissedNotices }) {
   const id = useId();
   const { label, min, step, unit, sliderMax } = field;
   const displayValue = unit === '$' ? formatDollarInput : unit === '%' ? formatRate : formatNumber;
@@ -381,7 +381,7 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
     if (unit === 'mo' && max > sliderMax) hint = `Type a term up to ${max} months.`;
   }
   const investmentReturn = field.key === 'returnRate';
-  const { shortenedTerm, movedPaymentYear, restoredTerm, restoredPaymentYear } = termAdjustment ?? {};
+  const { shortenedTerm, movedPaymentYear, restoredTerm, restoredPaymentYear, hasDismissed } = termAdjustment ?? {};
   const noticeActions = [
     shortenedTerm && { kind: 'shortenedTerm', text: 'Dismiss term', label: 'Dismiss shortened-term notice' },
     movedPaymentYear && { kind: 'movedPaymentYear', text: 'Dismiss payment year', label: 'Dismiss moved payment year notice' },
@@ -473,12 +473,12 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
               {' '}The original year falls after the end of the shorter amortization period.
             </>}
           </p>
-          {noticeActions.length > 0 && (
+          {(noticeActions.length > 0 || hasDismissed) && (
             <div className="field-notice-actions">
               {noticeActions.map(({ kind, text, label }) => (
                 <GlassButton
                   key={kind}
-                  className="text-button field-notice-dismiss"
+                  className="text-button field-notice-action"
                   aria-label={label}
                   onClick={(event) => {
                     dismissNotice(kind);
@@ -486,6 +486,15 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
                   }}
                 >{noticeActions.length === 1 ? 'Dismiss' : text}</GlassButton>
               ))}
+              {hasDismissed && (
+                <GlassButton
+                  className="text-button field-notice-action"
+                  onClick={(event) => {
+                    showDismissedNotices();
+                    if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
+                  }}
+                >Show dismissed notices</GlassButton>
+              )}
             </div>
           )}
         </div>
@@ -494,7 +503,7 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
   );
 }
 
-export default function CalculatorInputs({ config, inputs, update, reset, histories, updateHistory, rateField, termAdjustment, dismissNotice }) {
+export default function CalculatorInputs({ config, inputs, update, reset, histories, updateHistory, rateField, termAdjustment, dismissNotice, showDismissedNotices }) {
   function field(definition) {
     const Field = definition.step === undefined ? MoneyEntry : NumericField;
     return (
@@ -509,6 +518,7 @@ export default function CalculatorInputs({ config, inputs, update, reset, histor
         setHistory={(history) => updateHistory(definition.key, history)}
         termAdjustment={definition.key === rateField ? termAdjustment : undefined}
         dismissNotice={definition.key === rateField ? dismissNotice : undefined}
+        showDismissedNotices={definition.key === rateField ? showDismissedNotices : undefined}
       />
     );
   }
