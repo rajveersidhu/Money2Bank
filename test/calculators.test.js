@@ -137,6 +137,25 @@ test('high mortgage rates round-trip and keep long-term extra payments accurate'
   checkLoanTotals(largestResult);
 });
 
+test('mortgage scenarios restore the requested amortization once it fits again', () => {
+  const shortened = normalizeInputs('mortgage', {
+    homePrice: 5_000_000_000_000, downPayment: 0, loanTerm: 50, interestRate: 100,
+  });
+  assert.equal(shortened.loanTerm, 12);
+  assert.equal(shortened.requestedLoanTerm, 50);
+  const link = scenarioUrl(new URL('https://example.test/'), 'mortgage', shortened);
+  const shared = parseScenario(new URL(link)).data;
+  assert.deepEqual(shared, shortened);
+
+  const stillShortened = normalizeInputs('mortgage', { ...shared, interestRate: 50 });
+  assert.equal(stillShortened.loanTerm, 12);
+  assert.equal(stillShortened.requestedLoanTerm, 50);
+  const restored = normalizeInputs('mortgage', { ...stillShortened, interestRate: 25 });
+  assert.equal(restored.loanTerm, 50);
+  assert.equal(restored.requestedLoanTerm, undefined);
+  assert.equal(calculateMortgage(restored).periods, 600);
+});
+
 test('mortgage balances compare all frequencies at the same payoff date', () => {
   const inputs = { ...calculators.mortgage.defaults, extraPayment: 1000 };
   const accelerated = calculateMortgage({ ...inputs, paymentFrequency: 'biweekly' });

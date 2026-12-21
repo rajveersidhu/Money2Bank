@@ -119,6 +119,18 @@ export function fieldMax(field, inputs) {
   return typeof field.max === 'string' ? inputs[field.max] : field.max;
 }
 
+function restoreTermWhenItFits(inputs, raw, term, preference, limit, maximum) {
+  const entered = Number.isFinite(raw?.[term]) ? Math.round(raw[term]) : inputs[term];
+  const remembered = Number.isFinite(raw?.[preference]) ? Math.round(raw[preference]) : 0;
+  const requested = Math.min(maximum, Math.max(1, entered, remembered));
+
+  if (requested <= limit) inputs[term] = requested;
+  else {
+    inputs[preference] = requested;
+    inputs[term] = Math.min(inputs[term], limit);
+  }
+}
+
 export function normalizeInputs(type, raw) {
   const { defaults, fields, extraFields = [], choice } = calculators[type];
   const inputs = { ...defaults };
@@ -136,7 +148,7 @@ export function normalizeInputs(type, raw) {
     }
   }
   if (type === 'mortgage') {
-    inputs.loanTerm = Math.min(inputs.loanTerm, mortgageTermMax(inputs));
+    restoreTermWhenItFits(inputs, raw, 'loanTerm', 'requestedLoanTerm', mortgageTermMax(inputs), maxMortgageYears);
     inputs.oneTimePaymentYear = Math.min(inputs.oneTimePaymentYear, inputs.loanTerm);
     if (mortgageFrequencies.some(([frequency]) => frequency === raw?.paymentFrequency)) {
       inputs.paymentFrequency = raw.paymentFrequency;
@@ -144,15 +156,7 @@ export function normalizeInputs(type, raw) {
   }
   if (choice?.options.some(([value]) => value === raw?.[choice.key])) inputs[choice.key] = raw[choice.key];
   if (type === 'investment') {
-    const max = investmentHorizonMax(inputs);
-    // Remember the requested horizon until the normalized inputs can accommodate it again.
-    const requestedYears = Number.isFinite(raw?.requestedYears)
-      ? Math.min(maxInvestmentYears, Math.max(inputs.years, Math.round(raw.requestedYears))) : inputs.years;
-    if (requestedYears <= max) inputs.years = requestedYears;
-    else {
-      inputs.requestedYears = requestedYears;
-      inputs.years = Math.min(inputs.years, max);
-    }
+    restoreTermWhenItFits(inputs, raw, 'years', 'requestedYears', investmentHorizonMax(inputs), maxInvestmentYears);
   }
   return inputs;
 }
