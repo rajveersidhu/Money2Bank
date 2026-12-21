@@ -38,6 +38,16 @@ function matchesAdjustment(adjustment, dismissal) {
   return adjustment && adjustment.from === dismissal?.from && adjustment.to === dismissal.to;
 }
 
+function getRestorations(inputs, fields, restoration) {
+  const term = inputs[fields?.term];
+  return {
+    restoredTerm: term !== undefined && inputs[fields?.preference] === undefined && restoration?.term === term
+      ? term : undefined,
+    restoredPaymentYear: inputs.oneTimePayment > 0 && inputs.requestedOneTimePaymentYear === undefined &&
+      restoration?.paymentYear === inputs.oneTimePaymentYear ? restoration.paymentYear : undefined,
+  };
+}
+
 function updateMortgageRestoration(key, inputs, normalized, restoration) {
   const restoredTerm = normalized.loanTerm === inputs.requestedLoanTerm;
   const restoredPaymentYear = normalized.oneTimePayment > 0 &&
@@ -169,21 +179,20 @@ function App() {
   const usesSharedSession = scenario && (!sharedLink || saved === undefined);
   const rawInputs = usesSharedSession ? session?.sharedInputs ?? scenario.data : saved ?? scenario?.data;
   const inputs = useMemo(() => normalizeInputs(type, rawInputs), [type, rawInputs]);
-  const effectiveTerm = inputs[adjustmentFields?.term];
   const restoration = usesSharedSession ? session?.restoration : rawInputs?.restoration;
   const dismissed = rawInputs?.dismissedAdjustments;
 
   useEffect(() => {
     if (sharedLink && saved === undefined && session?.sharedInputs) {
-      saveScenario({ ...session.sharedInputs, restoration: session.restoration });
+      saveScenario((current) => current === undefined
+        ? { ...session.sharedInputs, restoration: session.restoration }
+        : current);
     }
   }, [sharedLink, saved, session, saveScenario]);
 
   const adjustments = getAdjustments(inputs, adjustmentFields);
-  const restoredTerm = effectiveTerm !== undefined && !adjustments.shortenedTerm && restoration?.term === effectiveTerm
-    ? effectiveTerm : undefined;
-  const restoredPaymentYear = inputs.oneTimePayment > 0 && inputs.requestedOneTimePaymentYear === undefined &&
-    restoration?.paymentYear === inputs.oneTimePaymentYear ? restoration?.paymentYear : undefined;
+  const restorations = getRestorations(inputs, adjustmentFields, restoration);
+  const { restoredTerm, restoredPaymentYear } = restorations;
   const shortenedTermDismissed = matchesAdjustment(adjustments.shortenedTerm, dismissed?.shortenedTerm);
   const movedPaymentYearDismissed = matchesAdjustment(adjustments.movedPaymentYear, dismissed?.movedPaymentYear);
   // Use the previous combined dismissal as the default for each message.
@@ -209,27 +218,40 @@ function App() {
   // Keep the main estimate current and never show another calculator's details.
   const details = deferred.sessionKey === sessionKey ? deferred : snapshot;
 
-  function saveInputs(next, nextRestoration, nextDismissed) {
+  function saveInputs(edit) {
     if (scenario && !sharedLink) {
-      setCalculatorSessions((previous) => ({
-        ...previous,
-        [sessionKey]: { ...previous[sessionKey], sharedInputs: next, restoration: nextRestoration },
-      }));
+      setCalculatorSessions((previous) => {
+        const current = previous[sessionKey]?.sharedInputs ?? scenario.data;
+        const next = edit(current);
+        if (next === current) return previous;
+        return { ...previous, [sessionKey]: { ...previous[sessionKey], sharedInputs: next } };
+      });
     } else {
-      saveScenario({ ...next, restoration: nextRestoration, dismissedAdjustments: nextDismissed });
+      saveScenario((stored) => {
+        const current = stored === undefined ? rawInputs : stored ?? scenario?.data;
+        const next = edit(current);
+        return next === current ? stored : next;
+      });
     }
   }
 
   function setNoticeDismissed(kind, hide) {
-    const restorationKey = restorationDismissals[kind];
-    if (restorationKey) {
-      saveInputs(rawInputs, { ...restoration, [restorationKey]: hide }, dismissed);
-    } else {
-      const nextDismissed = { ...dismissed };
-      if (hide) nextDismissed[kind] = adjustments[kind];
+    saveInputs((current) => {
+      const currentInputs = normalizeInputs(type, current);
+      const restorationKey = restorationDismissals[kind];
+      if (restorationKey) {
+        const currentRestoration = current?.restoration;
+        const active = getRestorations(currentInputs, adjustmentFields, currentRestoration)[kind];
+        if (active === undefined || active !== restorations[kind]) return current;
+        return { ...current, restoration: { ...currentRestoration, [restorationKey]: hide } };
+      }
+      const active = getAdjustments(currentInputs, adjustmentFields)[kind];
+      if (!matchesAdjustment(active, adjustments[kind])) return current;
+      const nextDismissed = { ...current?.dismissedAdjustments };
+      if (hide) nextDismissed[kind] = active;
       else delete nextDismissed[kind];
-      saveInputs(rawInputs, restoration, nextDismissed);
-    }
+      return { ...current, dismissedAdjustments: nextDismissed };
+    });
   }
 
   function updateHistory(field, history) {
@@ -243,16 +265,20 @@ function App() {
   }
 
   function update(key, value, previousDownPayment) {
-    const next = { ...inputs, [key]: value };
-    // Recover the down payment changed by a price edit without replacing a later independent edit.
-    if (key === 'homePrice' && previousDownPayment !== undefined &&
-        inputs.downPayment === Math.min(previousDownPayment, inputs.homePrice)) {
-      next.downPayment = previousDownPayment;
-    }
-    if (inputs[key] !== value || next.downPayment !== inputs.downPayment) {
+    saveInputs((current) => {
+      const inputs = normalizeInputs(type, current);
+      const next = { ...inputs, [key]: value };
+      // Recover the down payment changed by a price edit without replacing a later independent edit.
+      if (key === 'homePrice' && previousDownPayment !== undefined &&
+          inputs.downPayment === Math.min(previousDownPayment, inputs.homePrice)) {
+        next.downPayment = previousDownPayment;
+      }
+      if (inputs[key] === value && next.downPayment === inputs.downPayment) return current;
       if (key === adjustmentFields?.term) delete next[adjustmentFields.preference];
       if (key === 'oneTimePaymentYear') delete next.requestedOneTimePaymentYear;
       const normalized = normalizeInputs(type, next);
+      const restoration = current?.restoration;
+      const dismissed = current?.dismissedAdjustments;
       let nextRestoration = restoration;
       if (type === 'mortgage') {
         nextRestoration = updateMortgageRestoration(key, inputs, normalized, restoration);
@@ -269,8 +295,8 @@ function App() {
         Object.entries(getAdjustments(normalized, adjustmentFields))
           .filter(([kind, adjustment]) => matchesAdjustment(adjustment, dismissed[kind])),
       );
-      saveInputs(normalized, nextRestoration, nextDismissed);
-    }
+      return { ...normalized, restoration: nextRestoration, dismissedAdjustments: nextDismissed };
+    });
   }
 
   function reset() {
@@ -280,7 +306,7 @@ function App() {
     }));
     // Record the reset so a previous tab's session copy cannot reappear.
     if (sharedLink) saveScenario(null);
-    else if (!scenario) saveInputs(config.defaults);
+    else if (!scenario) saveScenario(config.defaults);
     setResetCount((count) => count + 1);
   }
 
