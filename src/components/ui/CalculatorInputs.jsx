@@ -340,7 +340,7 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory, downPaym
   );
 }
 
-function NumericField({ field, value, max, onChange, history, setHistory, termAdjustment, dismissRestoration }) {
+function NumericField({ field, value, max, onChange, history, setHistory, termAdjustment, dismissNotice }) {
   const id = useId();
   const { label, min, step, unit, sliderMax } = field;
   const displayValue = unit === '$' ? formatDollarInput : unit === '%' ? formatRate : formatNumber;
@@ -380,10 +380,16 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
     if (unit === 'yrs' && max > sliderMax) hint = `Type a term up to ${max} years.`;
     if (unit === 'mo' && max > sliderMax) hint = `Type a term up to ${max} months.`;
   }
-  const describedBy = [error || hint ? `${id}-hint` : null, termAdjustment ? `${id}-adjustment` : null]
-    .filter(Boolean).join(' ') || undefined;
   const investmentReturn = field.key === 'returnRate';
-  const canDismiss = termAdjustment?.restored || termAdjustment?.restoredPaymentYear !== undefined;
+  const { shortenedTerm, movedPaymentYear, restoredTerm, restoredPaymentYear } = termAdjustment ?? {};
+  const noticeActions = [
+    shortenedTerm && { kind: 'shortenedTerm', text: 'Dismiss term', label: 'Dismiss shortened-term notice' },
+    movedPaymentYear && { kind: 'movedPaymentYear', text: 'Dismiss payment year', label: 'Dismiss moved payment year notice' },
+    (restoredTerm !== undefined || restoredPaymentYear !== undefined) &&
+      { kind: 'restoration', text: 'Dismiss restoration', label: 'Dismiss restoration message' },
+  ].filter(Boolean);
+  const describedBy = [error || hint ? `${id}-hint` : null, noticeActions.length ? `${id}-adjustment` : null]
+    .filter(Boolean).join(' ') || undefined;
 
   function applyDraft(next, finalize = false) {
     const { error: message, number } = readNumber(next.text);
@@ -447,34 +453,40 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
       {termAdjustment !== undefined && (
         <div className="field-notice-row">
           <p id={`${id}-adjustment`} className="field-notice" role="status">
-            {termAdjustment?.restored ? <>
-              <strong>Original {investmentReturn ? 'time horizon' : 'amortization period'} restored to {formatDuration(termAdjustment.to * 12)}.</strong>
+            {restoredTerm !== undefined && <>
+              <strong>Original {investmentReturn ? 'time horizon' : 'amortization period'} restored to {formatDuration(restoredTerm * 12)}.</strong>
               {' '}It fits within the {investmentReturn ? 'projection' : 'estimate'} limit again.
-            </> : termAdjustment?.to !== undefined && <>
-              <strong>{investmentReturn ? 'Time horizon' : 'Amortization'} shortened from {formatDuration(termAdjustment.from * 12)} to {formatDuration(termAdjustment.to * 12)}.</strong>
+            </>}
+            {shortenedTerm && <>
+              <strong>{investmentReturn ? 'Time horizon' : 'Amortization'} shortened from {formatDuration(shortenedTerm.from * 12)} to {formatDuration(shortenedTerm.to * 12)}.</strong>
               {' '}{investmentReturn
                 ? 'At this return and these investment amounts, the shorter horizon keeps the projection accurate to the cent. Your original horizon will return when it fits again.'
                 : 'At this interest rate and loan amount, the shorter term keeps the estimate accurate to the cent. Your original amortization period will return when it fits again.'}
             </>}
-            {termAdjustment?.restoredPaymentYear !== undefined && <>
-              {termAdjustment.to !== undefined && ' '}
-              <strong>Original one-time payment restored to the end of year {termAdjustment.restoredPaymentYear}.</strong>
+            {restoredPaymentYear !== undefined && <>
+              {(restoredTerm !== undefined || shortenedTerm) && ' '}
+              <strong>Original one-time payment restored to the end of year {restoredPaymentYear}.</strong>
             </>}
-            {termAdjustment?.movedPaymentYear && <>
-              {termAdjustment.to !== undefined && ' '}
-              <strong>One-time payment moved from year {termAdjustment.movedPaymentYear.from} to year {termAdjustment.movedPaymentYear.to}.</strong>
+            {movedPaymentYear && <>
+              {(restoredTerm !== undefined || shortenedTerm || restoredPaymentYear !== undefined) && ' '}
+              <strong>One-time payment moved from year {movedPaymentYear.from} to year {movedPaymentYear.to}.</strong>
               {' '}The original year falls after the end of the shorter amortization period.
             </>}
           </p>
-          {canDismiss && (
-            <GlassButton
-              className="text-button field-notice-dismiss"
-              aria-label="Dismiss restoration message"
-              onClick={(event) => {
-                dismissRestoration();
-                if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
-              }}
-            >Dismiss</GlassButton>
+          {noticeActions.length > 0 && (
+            <div className="field-notice-actions">
+              {noticeActions.map(({ kind, text, label }) => (
+                <GlassButton
+                  key={kind}
+                  className="text-button field-notice-dismiss"
+                  aria-label={label}
+                  onClick={(event) => {
+                    dismissNotice(kind);
+                    if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
+                  }}
+                >{noticeActions.length === 1 ? 'Dismiss' : text}</GlassButton>
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -482,13 +494,7 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
   );
 }
 
-export default function CalculatorInputs({ config, inputs, update, reset, histories, updateHistory, rateField, termAdjustment, dismissRestoration }) {
-  const paymentYearMoved = inputs.oneTimePayment > 0 && inputs.requestedOneTimePaymentYear > inputs.oneTimePaymentYear;
-  const rateNotice = paymentYearMoved ? {
-    ...termAdjustment,
-    movedPaymentYear: { from: inputs.requestedOneTimePaymentYear, to: inputs.oneTimePaymentYear },
-  } : termAdjustment;
-
+export default function CalculatorInputs({ config, inputs, update, reset, histories, updateHistory, rateField, termAdjustment, dismissNotice }) {
   function field(definition) {
     const Field = definition.step === undefined ? MoneyEntry : NumericField;
     return (
@@ -501,8 +507,8 @@ export default function CalculatorInputs({ config, inputs, update, reset, histor
         downPayment={definition.key === 'homePrice' ? inputs.downPayment : undefined}
         history={histories?.[definition.key] ?? emptyHistory}
         setHistory={(history) => updateHistory(definition.key, history)}
-        termAdjustment={definition.key === rateField ? rateNotice : undefined}
-        dismissRestoration={definition.key === rateField ? dismissRestoration : undefined}
+        termAdjustment={definition.key === rateField ? termAdjustment : undefined}
+        dismissNotice={definition.key === rateField ? dismissNotice : undefined}
       />
     );
   }
