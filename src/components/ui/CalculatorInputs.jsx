@@ -340,7 +340,7 @@ function MoneyEntry({ field, value, max, onChange, history, setHistory, downPaym
   );
 }
 
-function NumericField({ field, value, max, onChange, history, setHistory, termAdjustment, dismissNotice, showDismissedNotice }) {
+function NumericField({ field, value, max, onChange, history, setHistory, termAdjustment, setNoticeDismissed }) {
   const id = useId();
   const { label, min, step, unit, sliderMax } = field;
   const displayValue = unit === '$' ? formatDollarInput : unit === '%' ? formatRate : formatNumber;
@@ -382,13 +382,20 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
   }
   const investmentReturn = field.key === 'returnRate';
   const { shortenedTerm, movedPaymentYear, restoredTerm, restoredPaymentYear, dismissed } = termAdjustment ?? {};
-  const hasRestoration = restoredTerm !== undefined || restoredPaymentYear !== undefined;
   const notices = [
     { kind: 'shortenedTerm', visible: shortenedTerm, name: 'shortened-term notice', shortName: 'term' },
     { kind: 'movedPaymentYear', visible: movedPaymentYear, name: 'moved payment year notice', shortName: 'payment year' },
-    { kind: 'restoration', visible: hasRestoration, name: 'restoration message', shortName: 'restoration' },
+    {
+      kind: 'restoredTerm', visible: restoredTerm !== undefined,
+      name: investmentReturn ? 'restoration message' : 'amortization restoration',
+      shortName: investmentReturn ? 'restoration' : 'amortization restoration',
+    },
+    {
+      kind: 'restoredPaymentYear', visible: restoredPaymentYear !== undefined,
+      name: 'payment year restoration', shortName: 'payment year restoration',
+    },
   ].filter(({ kind, visible }) => visible || dismissed?.[kind]);
-  const hasVisibleNotice = shortenedTerm || movedPaymentYear || hasRestoration;
+  const hasVisibleNotice = notices.some(({ visible }) => visible);
   const describedBy = [error || hint ? `${id}-hint` : null, hasVisibleNotice ? `${id}-adjustment` : null]
     .filter(Boolean).join(' ') || undefined;
 
@@ -478,14 +485,13 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
             <div className="field-notice-actions">
               {notices.map(({ kind, visible, name, shortName }) => {
                 const label = visible ? `Dismiss ${name}` : `Show ${name}`;
-                const action = visible ? dismissNotice : showDismissedNotice;
                 return (
                   <GlassButton
                     key={kind}
                     className="text-button field-notice-action"
                     aria-label={label}
                     onClick={(event) => {
-                      action(kind);
+                      setNoticeDismissed(kind, Boolean(visible));
                       if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
                     }}
                   >{visible ? (notices.length === 1 ? 'Dismiss' : `Dismiss ${shortName}`) : label}</GlassButton>
@@ -499,7 +505,7 @@ function NumericField({ field, value, max, onChange, history, setHistory, termAd
   );
 }
 
-export default function CalculatorInputs({ config, inputs, update, reset, histories, updateHistory, rateField, termAdjustment, dismissNotice, showDismissedNotice }) {
+export default function CalculatorInputs({ config, inputs, update, reset, histories, updateHistory, rateField, termAdjustment, setNoticeDismissed }) {
   function field(definition) {
     const Field = definition.step === undefined ? MoneyEntry : NumericField;
     return (
@@ -513,8 +519,7 @@ export default function CalculatorInputs({ config, inputs, update, reset, histor
         history={histories?.[definition.key] ?? emptyHistory}
         setHistory={(history) => updateHistory(definition.key, history)}
         termAdjustment={definition.key === rateField ? termAdjustment : undefined}
-        dismissNotice={definition.key === rateField ? dismissNotice : undefined}
-        showDismissedNotice={definition.key === rateField ? showDismissedNotice : undefined}
+        setNoticeDismissed={definition.key === rateField ? setNoticeDismissed : undefined}
       />
     );
   }
