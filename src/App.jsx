@@ -16,7 +16,7 @@ const icons = { mortgage: House, loan: Landmark, investment: ChartNoAxesCombined
 const order = ['mortgage', 'investment', 'loan', 'savings'];
 const termAdjustmentFields = {
   mortgage: { rate: 'interestRate', term: 'loanTerm', preference: 'requestedLoanTerm' },
-  investment: { rate: 'returnRate', term: 'years', preference: 'requestedYears', clearOn: ['initialAmount', 'monthlyContribution', 'rateBasis'] },
+  investment: { rate: 'returnRate', term: 'years', preference: 'requestedYears' },
 };
 const restorationDismissals = {
   restoredTerm: 'dismissedTerm',
@@ -257,11 +257,11 @@ function App() {
       if (type === 'mortgage') {
         nextRestoration = updateMortgageRestoration(key, inputs, normalized, restoration);
       } else if (adjustmentFields) {
-        const { term, preference, clearOn } = adjustmentFields;
+        const { term, preference } = adjustmentFields;
         const restored = key !== term && normalized[term] === inputs[preference];
         if (restored) {
           nextRestoration = { term: normalized[term] };
-        } else if (restoration && (normalized[preference] !== undefined || key === term || clearOn.includes(key))) {
+        } else if (key === term || normalized[preference] !== undefined || normalized[term] !== restoration?.term) {
           nextRestoration = undefined;
         }
       }
