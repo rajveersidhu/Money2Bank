@@ -56,7 +56,7 @@ export const calculators = {
     defaults: { loanAmount: 25000, loanMonths: 60, interestRate: 5.5 },
     fields: [
       { ...money('loanAmount', 'Loan amount', 1_000, 100_000_000, 500), sliderMax: 100_000 },
-      { key: 'loanMonths', label: 'Loan term', min: 1, max: 360, step: 1, unit: 'mo' },
+      { key: 'loanMonths', label: 'Loan term', min: 1, max: 720, sliderMax: 360, step: 1, unit: 'mo' },
       rate('interestRate', 'Interest rate', 0, 50, 25),
     ],
     calculate: calculateLoan,
@@ -116,7 +116,7 @@ export function normalizeInputs(type, raw) {
   const inputs = { ...defaults };
   for (const field of [...fields, ...extraFields]) {
     const legacyMonths = field.key === 'loanMonths' && Number.isFinite(raw?.loanTerm)
-      ? Math.min(30, Math.max(1, Math.round(raw.loanTerm))) * 12 : undefined;
+      ? Math.min(field.max / 12, Math.max(1, Math.round(raw.loanTerm))) * 12 : undefined;
     const value = raw?.[field.key] ?? legacyMonths;
     const max = fieldMax(field, inputs);
     if (typeof value === 'number' && Number.isFinite(value)) {
