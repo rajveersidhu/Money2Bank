@@ -63,7 +63,7 @@ export const calculators = {
     defaults: { initialAmount: 10000, monthlyContribution: 500, years: 10, returnRate: 7, rateBasis: 'nominal' },
     fields: [
       { ...money('initialAmount', 'Initial investment', 0, 100_000_000, 500), sliderMax: 100_000 },
-      money('monthlyContribution', 'Monthly contribution', 0, 5000, 50),
+      { ...money('monthlyContribution', 'Monthly contribution', 0, 100_000, 50), sliderMax: 5_000 },
       years('years', 'Time horizon', 40),
       rate('returnRate', 'Annual return', 0, 25),
     ],

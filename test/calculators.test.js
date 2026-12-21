@@ -122,14 +122,15 @@ test('investment supports zero and negative returns', () => {
   assert.ok(loss.earned < 0);
 });
 
-test('large initial investments keep their full value in projections and shared links', () => {
-  const data = normalizeInputs('investment', { initialAmount: 1_250_000.45, monthlyContribution: 0, returnRate: 0 });
-  assert.equal(calculateInvestment(data).balance, 1_250_000.45);
+test('large initial investments and contributions keep their full value in projections and shared links', () => {
+  const data = normalizeInputs('investment', { initialAmount: 1_250_000.45, monthlyContribution: 12_500.25, returnRate: 0 });
+  assert.equal(calculateInvestment(data).balance, 2_750_030.45);
   const link = scenarioUrl(new URL('https://example.test/'), 'investment', data);
   assert.deepEqual(parseScenario(new URL(link)), { type: 'investment', data });
 
-  const largest = normalizeInputs('investment', { initialAmount: 100_000_000, years: 40, returnRate: 25 });
+  const largest = normalizeInputs('investment', { initialAmount: 100_000_000, monthlyContribution: 100_000, years: 40, returnRate: 25 });
   assert.equal(largest.initialAmount, 100_000_000);
+  assert.equal(largest.monthlyContribution, 100_000);
   const projection = calculateInvestment(largest);
   assert.ok(Number.isSafeInteger(cents(projection.balance)));
   checkGrowthTotals(projection, largest.initialAmount);
